@@ -1,11 +1,22 @@
+![Back to top](assets/logo.svg)
+
 # Back to top
 
 [简体中文](README.zh-CN.md)
 
-A Claude Code plugin for the desktop app on Windows. After a long answer you
-have usually scrolled far from your own question. This plugin puts a small
-"Back to top" button under every long answer; one click scrolls the
-conversation back to the question that answer replied to.
+One press at the end of a long answer, and you are back at your question.
+
+A plugin for the **Claude Code desktop app on Windows**. It does not work on
+macOS or Linux, or in the terminal.
+
+![A long answer scrolls the question out of view; one press on the button under the answer brings the view back to the question](assets/demo.svg)
+
+*The animation is an illustration of what the plugin does, not a recording of
+the app.*
+
+After a long answer you have usually scrolled far from your own question. This
+plugin puts a small "Back to top" button under every long answer; one press
+scrolls the conversation back to the question that answer replied to.
 
 ## What you get
 
@@ -32,8 +43,12 @@ claude plugin install back-to-top --marketplace yezi201512/back-to-top
 
 ## Choosing a style
 
-`/top-style` lets you mix four choices freely. Each change shows at once, under
-every answer and in the sample, and is remembered for later sessions.
+Four ready-made looks are kept by name:
+
+![The four looks kept by name: link, rule-fade, dots and three](assets/looks.svg)
+
+`/top-style` also lets you mix four choices freely. Each change shows at once,
+under every answer and in the sample, and is remembered for later sessions.
 
 | Choice | Options |
 | --- | --- |
@@ -42,8 +57,7 @@ every answer and in the sample, and is remembered for later sessions.
 | Position | Left, center or right |
 | While loading | Hopping dots, an orbiting arc, a spinner, or a rising arrow |
 
-Four ready-made combinations are offered as presets. You can also set one
-directly, for example `/top-style dots`.
+You can also set a look directly, for example `/top-style dots`.
 
 The interface is available in English and Chinese. It follows your system
 language, and you can switch it in the style panel.
@@ -63,6 +77,11 @@ next needed; it also ends when the session ends or the plugin is reloaded.
 While it is not ready, the button falls back to starting the script once,
 which works the same and is only slower.
 
+The script knows which button was pressed by a number the button carries,
+written in characters that take no room and draw nothing. From that button it
+goes to the question above it, or, in a conversation that holds no question
+(one that only shows answers handed over to it), to where that answer starts.
+
 When a jump goes wrong, `/top why` says how the last one was made, how long it
 took and how it ended.
 
@@ -75,10 +94,19 @@ took and how it ended.
   by how the app currently builds its window, so an app update can break it.
 - **The plugin API is early access** and may change between Claude Code
   releases.
+- **Very long conversations are slower.** The script reads everything the
+  window has drawn; with over a thousand elements on screen that alone takes
+  about a second.
 - **Some sizes were tuned by eye on one screen** (150% scaling). On other
   setups an element may sit a pixel or two off.
 - **While a jump is starting, the words can shift by one pixel** at some window
   widths. This is a known, cosmetic flaw.
+
+## Feedback
+
+Found a conversation it cannot jump in, or a look that draws wrong? Please
+[open an issue](https://github.com/yezi201512/back-to-top/issues), with what
+`/top why` says if a jump failed. Ideas are welcome there too.
 
 ## Development
 

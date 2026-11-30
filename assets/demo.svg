@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 430" width="720" height="430" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img" aria-label="A long answer scrolls the question out of view; one press on the button under the answer brings the view back to the question.">
+<!-- An illustration of what the plugin does, not a recording of the app.
+     Written by a script; the timing is one loop of nine seconds. -->
+<defs><clipPath id="view"><path d="M10 40H710V378a12 12 0 0 1-12 12H22a12 12 0 0 1-12-12Z"/></clipPath></defs>
+<rect x="10" y="10" width="700" height="380" rx="12" fill="#FAF9F5" stroke="#D8D4CA"/>
+<path d="M10 40H710" stroke="#ECE8DF"/>
+<circle cx="30" cy="25" r="4" fill="#D8D4CA"/>
+<circle cx="45" cy="25" r="4" fill="#D8D4CA"/>
+<circle cx="60" cy="25" r="4" fill="#D8D4CA"/>
+<g clip-path="url(#view)"><g transform="translate(0 40)"><g>
+<animateTransform attributeName="transform" type="translate" dur="9s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.1333;0.4667;0.6111;0.6278;1" values="0 0;0 0;0 -794;0 -794;0 0;0 0" keySplines="0 0 1 1;0.45 0 0.55 1;0 0 1 1;0.2 0 0 1;0 0 1 1"/>
+<rect x="330" y="22" width="330" height="40" rx="12" fill="#EFEBE2"/>
+<text x="348" y="47" font-size="14" fill="#1F1E1D">How does the scheduler pick the next job?</text>
+<rect x="326" y="18" width="338" height="48" rx="15" fill="none" stroke="#1F1E1D" stroke-width="1.6" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" keyTimes="0;0.633;0.656;0.722;0.778;0.911;1" values="0;0;1;0.25;1;0;0"/></rect>
+<rect x="60" y="92" width="526.97" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="110" width="508.29" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="128" width="346.7" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="160" width="159" height="10" rx="5" fill="#B9B5AB"/>
+<rect x="60" y="186" width="580.7" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="204" width="502.17" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="222" width="554.94" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="240" width="401.04" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="272" width="600" height="86" rx="8" fill="#F1EEE7" stroke="#E4E0D6"/>
+<rect x="76" y="286" width="165.09" height="7" rx="3.5" fill="#CBC7BC"/>
+<rect x="94" y="302" width="138.05" height="7" rx="3.5" fill="#CBC7BC"/>
+<rect x="94" y="318" width="207.82" height="7" rx="3.5" fill="#CBC7BC"/>
+<rect x="76" y="334" width="170.54" height="7" rx="3.5" fill="#CBC7BC"/>
+<rect x="60" y="376" width="551.51" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="394" width="498.38" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="412" width="328.75" height="8" rx="4" fill="#DDD9CF"/>
+<circle cx="66" cy="448" r="3" fill="#B9B5AB"/>
+<rect x="80" y="444" width="506.34" height="8" rx="4" fill="#DDD9CF"/>
+<circle cx="66" cy="468" r="3" fill="#B9B5AB"/>
+<rect x="80" y="464" width="423.96" height="8" rx="4" fill="#DDD9CF"/>
+<circle cx="66" cy="488" r="3" fill="#B9B5AB"/>
+<rect x="80" y="484" width="411.58" height="8" rx="4" fill="#DDD9CF"/>
+<circle cx="66" cy="508" r="3" fill="#B9B5AB"/>
+<rect x="80" y="504" width="276.08" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="536" width="224" height="10" rx="5" fill="#B9B5AB"/>
+<rect x="60" y="562" width="534.84" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="580" width="597.44" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="598" width="497.03" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="616" width="390.28" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="648" width="523.28" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="666" width="507.58" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="684" width="234.74" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="716" width="600" height="70" rx="8" fill="#F1EEE7" stroke="#E4E0D6"/>
+<rect x="76" y="730" width="184.78" height="7" rx="3.5" fill="#CBC7BC"/>
+<rect x="94" y="746" width="291.39" height="7" rx="3.5" fill="#CBC7BC"/>
+<rect x="94" y="762" width="157.95" height="7" rx="3.5" fill="#CBC7BC"/>
+<rect x="60" y="804" width="224" height="10" rx="5" fill="#B9B5AB"/>
+<rect x="60" y="830" width="553.69" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="848" width="512.29" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="866" width="502.52" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="884" width="359.54" height="8" rx="4" fill="#DDD9CF"/>
+<circle cx="66" cy="920" r="3" fill="#B9B5AB"/>
+<rect x="80" y="916" width="406.74" height="8" rx="4" fill="#DDD9CF"/>
+<circle cx="66" cy="940" r="3" fill="#B9B5AB"/>
+<rect x="80" y="936" width="420.94" height="8" rx="4" fill="#DDD9CF"/>
+<circle cx="66" cy="960" r="3" fill="#B9B5AB"/>
+<rect x="80" y="956" width="389.07" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="988" width="549.43" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="1006" width="575.94" height="8" rx="4" fill="#DDD9CF"/>
+<rect x="60" y="1024" width="307.78" height="8" rx="4" fill="#DDD9CF"/>
+<circle cx="360" cy="1088" r="13" fill="#1F1E1D" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" keyTimes="0;0.572;0.589;0.611;0.628;1" values="0;0;0.14;0.14;0;0"/></circle>
+<circle cx="360" cy="1088" r="13" fill="none" stroke="#8A8A8A" stroke-width="1.5"/>
+<path d="M360 1093v-10M355.5 1087.5l4.5-4.5 4.5 4.5" fill="none" stroke="#5B5956" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="332" cy="1088" r="2.3" fill="#8A8A8A" opacity="0.85"/>
+<circle cx="388" cy="1088" r="2.3" fill="#8A8A8A" opacity="0.85"/>
+<circle cx="319" cy="1088" r="2.14" fill="#8A8A8A" opacity="0.7"/>
+<circle cx="401" cy="1088" r="2.14" fill="#8A8A8A" opacity="0.7"/>
+<circle cx="304.44" cy="1088" r="1.99" fill="#8A8A8A" opacity="0.57"/>
+<circle cx="415.56" cy="1088" r="1.99" fill="#8A8A8A" opacity="0.57"/>
+<circle cx="288.13" cy="1088" r="1.85" fill="#8A8A8A" opacity="0.47"/>
+<circle cx="431.87" cy="1088" r="1.85" fill="#8A8A8A" opacity="0.47"/>
+<circle cx="269.87" cy="1088" r="1.72" fill="#8A8A8A" opacity="0.38"/>
+<circle cx="450.13" cy="1088" r="1.72" fill="#8A8A8A" opacity="0.38"/>
+<circle cx="249.41" cy="1088" r="1.6" fill="#8A8A8A" opacity="0.32"/>
+<circle cx="470.59" cy="1088" r="1.6" fill="#8A8A8A" opacity="0.32"/>
+<circle cx="226.5" cy="1088" r="1.49" fill="#8A8A8A" opacity="0.26"/>
+<circle cx="493.5" cy="1088" r="1.49" fill="#8A8A8A" opacity="0.26"/>
+<circle cx="200.84" cy="1088" r="1.38" fill="#8A8A8A" opacity="0.21"/>
+<circle cx="519.16" cy="1088" r="1.38" fill="#8A8A8A" opacity="0.21"/>
+<circle cx="172.1" cy="1088" r="1.29" fill="#8A8A8A" opacity="0.17"/>
+<circle cx="547.9" cy="1088" r="1.29" fill="#8A8A8A" opacity="0.17"/>
+</g></g></g>
+<circle cx="360" cy="334" r="6" fill="none" stroke="#1F1E1D" stroke-width="1.5" opacity="0"><animate attributeName="r" dur="9s" repeatCount="indefinite" keyTimes="0;0.583;0.628;1" values="6;6;24;24"/><animate attributeName="opacity" dur="9s" repeatCount="indefinite" keyTimes="0;0.583;0.584;0.628;1" values="0;0;0.55;0;0"/></circle>
+<g opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" keyTimes="0;0.455;0.478;0.656;0.689;1" values="0;0;1;1;0;0"/><animateTransform attributeName="transform" type="translate" dur="9s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.478;0.567;1" values="560 330;560 330;363 337;363 337" keySplines="0 0 1 1;0.3 0 0.2 1;0 0 1 1"/><path d="M0 0v16l4.4-4 3 7 2.6-1.1-3-6.9h6z" fill="#1F1E1D" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/></g>
+<text x="360" y="416" text-anchor="middle" font-size="14" fill="#8A8A8A" opacity="0">You ask a question<animate attributeName="opacity" dur="9s" repeatCount="indefinite" keyTimes="0;0.02;0.14;0.17;1" values="0;1;1;0;0"/></text>
+<text x="360" y="416" text-anchor="middle" font-size="14" fill="#8A8A8A" opacity="0">The answer is long, and your question scrolls out of view<animate attributeName="opacity" dur="9s" repeatCount="indefinite" keyTimes="0;0.17;0.2;0.58;0.61;1" values="0;0;1;1;0;0"/></text>
+<text x="360" y="416" text-anchor="middle" font-size="14" fill="#8A8A8A" opacity="0">One press under the answer, and you are back at your question<animate attributeName="opacity" dur="9s" repeatCount="indefinite" keyTimes="0;0.63;0.66;0.95;0.99;1" values="0;0;1;1;0;0"/></text>
+</svg>

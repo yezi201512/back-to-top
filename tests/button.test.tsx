@@ -74,7 +74,12 @@ test('a long answer gets the button on a row of its own, and a press runs the ju
 
   await ui.press({ key: 'to-question' })
   expect(ran.length).toBe(1)
-  expect(ran[0]?.slice(-2)).toEqual(['-Answer', '第行文字第行文字第行文字第行文字第行文字'])
+  expect(ran[0]?.slice(-4)).toEqual([
+    '-Answer',
+    '第行文字第行文字第行文字第行文字第行文字',
+    '-Mark',
+    '1',
+  ])
   await ui.unmount()
 })
 
@@ -135,7 +140,7 @@ for (const style of ['dots', 'three'] as const) {
       })
 
       expect(await ui.find({ type: 'Button', key: 'to-question' })).toBeDefined()
-      expect(await ui.find({ type: 'Text', text: /^↑$/ })).toBeDefined()
+      expect(await ui.find({ type: 'Text', text: /^↑/ })).toBeDefined()
       expect(await ui.find({ type: 'Text', text: /─{6,}/ })).toBeUndefined()
 
       // The dots are a drawing on the desktop and dot characters on the
@@ -151,7 +156,7 @@ for (const style of ['dots', 'three'] as const) {
       // Once the jump has ended the arrow is back, to be pressed again.
       await ui.press({ key: 'to-question' })
       expect(await ui.find({ type: 'Button', key: 'to-question' })).toBeDefined()
-      expect(await ui.find({ type: 'Text', text: /^↑$/ })).toBeDefined()
+      expect(await ui.find({ type: 'Text', text: /^↑/ })).toBeDefined()
       await ui.unmount()
     }
 
@@ -194,7 +199,7 @@ test('a look kept in the store, any mix of the four choices, is the one drawn', 
   })
 
   // A ring, though no look kept by name is a ring with a rule beside it.
-  expect(await ui.find({ type: 'Text', text: /^↑$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^↑/ })).toBeDefined()
   expect(await ui.find({ type: 'Svg' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /回到开头\s+↑/ })).toBeUndefined()
   await ui.unmount()
@@ -248,7 +253,7 @@ test('the pane shows a sample and a button for each choice, and a press takes an
   // The sample is the row as it now is: the link, its words and no ring.
   expect(await pane.find({ type: 'Button', key: 'sample' })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /回到开头\s+↑/ })).toBeDefined()
-  expect(await pane.find({ type: 'Text', text: /^↑$/ })).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /^↑/ })).toBeUndefined()
   expect(await pane.find({ type: 'Text', text: /当前：文字 · 两侧无 · 靠左/ })).toBeDefined()
 
   await pane.press({ key: 'form-ring' })
@@ -258,7 +263,7 @@ test('the pane shows a sample and a button for each choice, and a press takes an
 
   // The sample is drawn again with the look taken: the ring.
   expect(kept.look).toBe('ring:three:center:arc')
-  expect(await pane.find({ type: 'Text', text: /^↑$/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /^↑/ })).toBeDefined()
   expect(
     await pane.find({
       type: 'Text',
@@ -274,7 +279,7 @@ test('the pane shows a sample and a button for each choice, and a press takes an
     props: { text: BODY, isFirstOfReply: true },
   })
 
-  expect(await ui.find({ type: 'Text', text: /^↑$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^↑/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -388,7 +393,7 @@ test('in English the ring keeps room for its longer words beneath it', { options
     props: { text: BODY, isFirstOfReply: true },
   })
 
-  expect(await ui.find({ type: 'Text', text: /^↑$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^↑/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^Back to top$/ })).toBeDefined()
   await ui.unmount()
 })
@@ -503,11 +508,11 @@ test('with the helper ready, a press asks it for the jump and starts no script',
 
   expect(asked.length).toBe(1)
   expect(asked[0]?.path).toMatch(/back-to-top-1.ask-1\.txt$/)
-  expect(asked[0]?.text).toBe('第行文字第行文字第行文字第行文字第行文字\n\nend\n')
+  expect(asked[0]?.text).toBe('第行文字第行文字第行文字第行文字第行文字\n\n1\nend\n')
   expect(ran.length).toBe(0)
 
   const said = await why($)
-  expect(said).toMatch(/^button: helper \d+ms: ok$/)
+  expect(said).toMatch(/^button #1: helper \d+ms: ok$/)
   expect(kept['last-jump']).toBe(said)
   await ui.unmount()
 })
@@ -527,7 +532,7 @@ test('what the helper says went wrong is the jump\'s outcome, and no script is t
 
   await moment()
   await ui.press({ key: 'to-question' })
-  expect(await why($)).toMatch(/^button: helper \d+ms: no question, and no such answer/)
+  expect(await why($)).toMatch(/^button #1: helper \d+ms: no question, and no such answer/)
   expect(ran.length).toBe(0)
   await ui.unmount()
 })
@@ -550,7 +555,7 @@ test('/top asks the helper too, for the last question', ZH, async ($, on) => {
   await moment()
   await $.command.run({ ...TYPED, command: 'top', args: '' })
 
-  expect(asked.map(one => one.text)).toEqual(['\n\nend\n'])
+  expect(asked.map(one => one.text)).toEqual(['\n\n0\nend\n'])
   expect(ran.length).toBe(0)
   await ui.unmount()
 })
@@ -568,6 +573,6 @@ test('with no helper the fresh script runs, and how the jump went is kept', ZH, 
   await ui.press({ key: 'to-question' })
   expect(ran.length).toBe(1)
   expect(ran[0]).not.toContain('-Serve')
-  expect(String(kept['last-jump'])).toMatch(/^button: no helper; script \d+ms: ok$/)
+  expect(String(kept['last-jump'])).toMatch(/^button #1: no helper; script \d+ms: ok$/)
   await ui.unmount()
 })

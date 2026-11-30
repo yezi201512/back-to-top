@@ -10,6 +10,11 @@
 #            for none
 #   -Head    the first letters of the question itself, used when no answer
 #            is named or found; left out for the last question on screen
+#   -Mark    the number the pressed button carries, written into its label
+#            and its drawings' names in characters that take no room and draw
+#            nothing: the button is found by it, and so the answer it stands
+#            under, whatever that
+#            answer's text looks like in the window; left out for none
 #   -Margin  pixels left above the question
 #   -Settle  the longest wait, in milliseconds, for the view to come to rest
 #            after it is moved
@@ -23,12 +28,14 @@
 #   -Idle    seconds with nothing asked after which a staying script leaves
 #
 # A staying script makes a folder of its own, prints "ready <folder>", and
-# from then on looks there for files named ask-<id>.txt of three lines: the
-# answer's letters, the question's letters, and "end". It jumps, removes the
+# from then on looks there for files named ask-<id>.txt of four lines: the
+# answer's letters, the question's letters, the button's number, and "end".
+# It jumps, removes the
 # file, and prints "done <id> ok", or "done <id> <reason>".
 param(
   [string]$Answer = '',
   [string]$Head = '',
+  [int]$Mark = 0,
   [int]$Margin = 16,
   [int]$Settle = 150,
   [switch]$DryRun,
@@ -47,7 +54,12 @@ $isText = New-Object System.Windows.Automation.PropertyCondition(
   $auto::ControlTypeProperty, $types::Text)
 $isGroup = New-Object System.Windows.Automation.PropertyCondition(
   $auto::ControlTypeProperty, $types::Group)
-$isEither = New-Object System.Windows.Automation.OrCondition($isText, $isGroup)
+$isButton = New-Object System.Windows.Automation.PropertyCondition(
+  $auto::ControlTypeProperty, $types::Button)
+$isImage = New-Object System.Windows.Automation.PropertyCondition(
+  $auto::ControlTypeProperty, $types::Image)
+$isAny = New-Object System.Windows.Automation.OrCondition(
+  $isText, $isGroup, $isButton, $isImage)
 
 # The box that scrolls the conversation, kept from one jump to the next by a
 # script that stays.
@@ -103,7 +115,7 @@ function Find-Scroller {
   $null
 }
 
-# Every group and text of the conversation, in its order, with what the pass
+# Every group, text, button and drawing of the conversation, in its order, with what the pass
 # over them reads of each fetched in the one call; nothing where the box
 # holds none, or is no longer the window's.
 function Read-Conversation($scroller) {
@@ -112,7 +124,7 @@ function Read-Conversation($scroller) {
   $cache.Add($auto::ClassNameProperty)
   $cache.Add($auto::ControlTypeProperty)
   $cache.Push()
-  try { $all = $scroller.FindAll($tree::Descendants, $isEither) }
+  try { $all = $scroller.FindAll($tree::Descendants, $isAny) }
   catch { return $null }
   finally { $cache.Pop() }
 
@@ -120,7 +132,35 @@ function Read-Conversation($scroller) {
   , $all
 }
 
-function Find-Parts([string]$answerLetters) {
+# A button's number as its label carries it: a word joiner, then twelve
+# zero-width spaces and non-joiners, one for each bit, the highest first.
+function Sign([int]$number) {
+  $sign = [string][char]0x2060
+  for ($bit = 11; $bit -ge 0; $bit--) {
+    if (($number -shr $bit) -band 1) { $sign += [char]0x200C }
+    else { $sign += [char]0x200B }
+  }
+  $sign
+}
+
+# The conversation's row that holds an element: the one among those it lies
+# in whose own holder lies right in the box that scrolls.
+function Row-Of($element, $scroller) {
+  $row = $element
+  foreach ($step in 1..12) {
+    $holder = $walker.GetParent($row)
+    if ($holder -eq $null) { break }
+    $above = $walker.GetParent($holder)
+    if ($above -ne $null -and
+        [System.Windows.Automation.Automation]::Compare($above, $scroller)) {
+      return $row
+    }
+    $row = $holder
+  }
+  $element
+}
+
+function Find-Parts([string]$answerLetters, [int]$mark) {
   # The box kept from the last jump, while it still holds the conversation:
   # the window makes another when the person opens another conversation.
   $all = $null
@@ -151,8 +191,22 @@ function Find-Parts([string]$answerLetters) {
   $questions = @()
   $asked = $null
   $start = $null
+  # Where the pressed button stands among them, when its number finds it.
+  $pressed = -1
+  $sign = ''
+  if ($mark -gt 0) { $sign = Sign $mark }
   for ($i = 0; $i -lt $all.Count; $i++) {
     $c = $all[$i].Cached
+
+    # The pressed button's row, by the number in a name there: the button's
+    # own while it stands, a drawing's once it is drawn waiting.
+    # (Some elements have no name at all, not even an empty one.)
+    if ($sign -ne '' -and $pressed -lt 0 -and
+        ([string]$c.Name).Contains($sign)) {
+      $pressed = $i
+    }
+    if ($c.ControlType -eq $types::Button -or
+        $c.ControlType -eq $types::Image) { continue }
 
     if ($c.ControlType -eq $types::Group) {
       # A message: a named group that opens with its screen-reader label.
@@ -163,7 +217,9 @@ function Find-Parts([string]$answerLetters) {
           $label.ClassName -notlike 'sr-only*' -or
           $label.Name -like 'Claude*') { continue }
       $said = MessageLetters $all[$i]
-      if ($said -ne '') { $questions += @{ Element = $all[$i]; Letters = $said } }
+      if ($said -ne '') {
+        $questions += @{ Element = $all[$i]; Letters = $said; Index = $i }
+      }
       continue
     }
 
@@ -186,7 +242,20 @@ function Find-Parts([string]$answerLetters) {
       Trace "match at $i of $($all.Count): read=$($read.Length) after question $($questions.Count)"
     }
   }
-  Trace "questions=$($questions.Count) items=$($all.Count)"
+  Trace "questions=$($questions.Count) items=$($all.Count) pressed=$pressed"
+
+  # The pressed button says for certain which answer is meant, where the
+  # answer's text may not: a message handed over from another conversation is
+  # drawn as a card, and opens with other words than it was written with.
+  # The question is the last one above the button; with none above it, the
+  # place is the top of the row the button stands in.
+  if ($pressed -ge 0) {
+    $asked = $null
+    foreach ($question in $questions) {
+      if ($question.Index -lt $pressed) { $asked = $question.Element }
+    }
+    $start = Row-Of $all[$pressed] $scroller
+  }
 
   # Nothing to go to: no question, and no answer found to stand in for one.
   if ($questions.Count -eq 0 -and $start -eq $null) { return $null }
@@ -208,13 +277,13 @@ function Wait-Settled($target, [double]$before) {
 }
 
 # One jump. Gives back "ok" once the view moved, else the reason it did not.
-function Invoke-Jump([string]$answer, [string]$head, [int]$tries) {
+function Invoke-Jump([string]$answer, [string]$head, [int]$mark, [int]$tries) {
   # The window lays its structure out for the accessibility API only once
   # something has asked for it, so the first look can come back empty.
   $answerLetters = Clean $answer
   $parts = $null
   foreach ($try in 1..$tries) {
-    $parts = Find-Parts $answerLetters
+    $parts = Find-Parts $answerLetters $mark
     if ($parts -ne $null) { break }
     if ($try -lt $tries) { Start-Sleep -Milliseconds 400 }
   }
@@ -295,7 +364,7 @@ function Invoke-Jump([string]$answer, [string]$head, [int]$tries) {
 }
 
 if (-not $Serve) {
-  $result = Invoke-Jump $Answer $Head 5
+  $result = Invoke-Jump $Answer $Head $Mark 5
   $result
   if ($result -eq 'ok' -or $result -like 'would go to:*') { exit 0 }
   exit 1
@@ -325,7 +394,7 @@ $folder = Join-Path $temp "back-to-top-$PID"
 try {
   # One look now, before any jump is asked for: it has the window lay its
   # structure out, and finds the box that scrolls.
-  try { [void](Find-Parts '') } catch {}
+  try { [void](Find-Parts '' 0) } catch {}
   Say "ready $folder"
 
   $asked = [Diagnostics.Stopwatch]::StartNew()
@@ -334,7 +403,7 @@ try {
       # A file still being written is read on a later round.
       try { $lines = [IO.File]::ReadAllText($file, $utf8) -split "`n" }
       catch { continue }
-      if ($lines.Count -lt 3 -or $lines[2].Trim() -ne 'end') {
+      if ($lines.Count -lt 4 -or $lines[3].Trim() -ne 'end') {
         # One that never ends is no request.
         if (([DateTime]::UtcNow - [IO.File]::GetLastWriteTimeUtc($file)).TotalSeconds -gt 5) {
           try { [IO.File]::Delete($file) } catch {}
@@ -345,7 +414,9 @@ try {
 
       $id = [IO.Path]::GetFileNameWithoutExtension($file).Substring(4)
       $clock = [Diagnostics.Stopwatch]::StartNew()
-      try { $result = Invoke-Jump $lines[0].Trim() $lines[1].Trim() 3 }
+      $number = 0
+      [void][int]::TryParse($lines[2].Trim(), [ref]$number)
+      try { $result = Invoke-Jump $lines[0].Trim() $lines[1].Trim() $number 3 }
       catch {
         # The window changed under the jump: the box is looked for afresh.
         $script:scroller = $null

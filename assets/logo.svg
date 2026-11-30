@@ -1,8 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Back to top">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="96" height="96" role="img" aria-label="Back to top">
   <!-- The plugin's ring button: an arrow in a ring whose lower half thins
-       out into dots, as the dots beside the button do. The source of
-       .claude-plugin/icon.png, which is this drawn at 1024 pixels. -->
-  <rect width="120" height="120" fill="#1F1E1D"/>
+       out into dots, as the dots beside the button do. Shown at the top of
+       the README; .claude-plugin/icon.png is the same drawing at 1024
+       pixels, on a square ground with no rounded corners. -->
+  <rect width="120" height="120" rx="26" fill="#1F1E1D"/>
   <path d="M28 60A32 32 0 0 1 92 60" fill="none" stroke="#F4F1EA" stroke-width="8" stroke-linecap="round"/>
   <g fill="#F4F1EA">
     <circle cx="89.2" cy="73" r="4" opacity="0.85"/>

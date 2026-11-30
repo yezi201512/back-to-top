@@ -72,6 +72,23 @@ const rowsOf = (text: string) => {
 // (see TEXT).
 const ICON = '↑'
 const GAP = String.fromCharCode(0x2005, 0x200a)
+// A button's number as its label carries it, for the script to find the
+// pressed button by: a word joiner, then twelve zero-width spaces and
+// non-joiners, one for each bit, the highest first. They take no room and
+// draw nothing. The number is written wherever the row keeps words or a
+// drawing's name through a press: the button is drawn waiting at once, and a
+// ring that waits holds no words, so its number is in its drawings' names
+// too. (The script cannot go by the answer's text alone: a message
+// handed over from another conversation is drawn as a card, and opens with
+// other words than it was written with.)
+const MARKS = 4095
+const signOf = (mark: number) =>
+  String.fromCharCode(
+    0x2060,
+    ...Array.from({ length: 12 }, (_, bit) =>
+      (mark >> (11 - bit)) & 1 ? 0x200c : 0x200b,
+    ),
+  )
 
 // The look of the button's row is four choices, each made by itself:
 //
@@ -702,12 +719,15 @@ type Row = {
   isWaiting: boolean
   press: () => Promise<unknown>
   isTight?: boolean
+  // The button's number, as its label carries it; '' for none.
+  sign?: string
 }
 type Where = Parameters<EngineInterface['ui']['resolve']>[0]
 
 // Draws the button's row: the button, and what stands beside it.
 function drawRow($: EngineInterface, e: Where, row: Row) {
-  const { look, lang, name, isWaiting, press, isTight = false } = row
+  const { look, lang, name, isWaiting, press, isTight = false, sign = '' } =
+    row
   const words = TEXT[lang]
   const hintDrop = empty(words.nameWidth, RING_SIZE)
   const hintRoom = empty(words.nameWidth, HINT_HEIGHT)
@@ -790,7 +810,7 @@ function drawRow($: EngineInterface, e: Where, row: Row) {
           ) : (
             <Button key={`${name}-waiting`} plain onPress={pressIt}>
               <Text size="footnote" color={WORDS_GRAY}>
-                {`${words.name}${GAP}`}
+                {`${words.name}${GAP}${sign}`}
               </Text>
             </Button>
           )
@@ -805,7 +825,7 @@ function drawRow($: EngineInterface, e: Where, row: Row) {
                   : { dimColor: false }
               }
             >
-              {`${words.name}${GAP}${ICON}`}
+              {`${words.name}${GAP}${ICON}${sign}`}
             </Text>
           </Button>
         )}
@@ -830,7 +850,7 @@ function drawRow($: EngineInterface, e: Where, row: Row) {
           >
             <Svg
               source={WAIT_AS_MARK[look.wait]}
-              alt={words.waitAlt}
+              alt={`${words.waitAlt}${sign}`}
               width={MARK_WIDTH}
               height={MARK_HEIGHT}
             />
@@ -852,7 +872,7 @@ function drawRow($: EngineInterface, e: Where, row: Row) {
           void press()
         }}
       >
-        <Text size="footnote">{ICON}</Text>
+        <Text size="footnote">{`${ICON}${sign}`}</Text>
       </Button>
     )
 
@@ -904,7 +924,7 @@ function drawRow($: EngineInterface, e: Where, row: Row) {
             >
               <Svg
                 source={RING_REST}
-                alt={words.ringAlt}
+                alt={`${words.ringAlt}${sign}`}
                 width={RING_SIZE}
                 height={RING_SIZE}
               />
@@ -939,7 +959,7 @@ function drawRow($: EngineInterface, e: Where, row: Row) {
               >
                 <Svg
                   source={WAIT_ARC}
-                  alt={words.waitAlt}
+                  alt={`${words.waitAlt}${sign}`}
                   width={RING_SIZE}
                   height={RING_SIZE}
                 />
@@ -980,7 +1000,7 @@ function drawRow($: EngineInterface, e: Where, row: Row) {
               {isWaiting && waiting !== undefined ? (
                 <Svg
                   source={waiting.source}
-                  alt={words.waitAlt}
+                  alt={`${words.waitAlt}${sign}`}
                   width={waiting.width}
                   height={waiting.height}
                 />
@@ -1143,6 +1163,7 @@ async function ask(
   helper: Helper,
   answer: string,
   question: string,
+  mark: number,
 ): Promise<string> {
   const id = String(++helper.count)
 
@@ -1153,7 +1174,7 @@ async function ask(
 
     await $.fs.write(
       `${helper.folder}\\ask-${id}.txt`,
-      `${answer}\n${question}\nend\n`,
+      `${answer}\n${question}\n${mark}\nend\n`,
     )
 
     return await Promise.race([
@@ -1175,7 +1196,9 @@ type Jumped = { why?: string; how: string }
 // before the answer opening with `answer`, else the one opening with
 // `question`, else the last on screen. Where no question was asked before
 // that answer (a conversation holding only answers handed to it, as a
-// subagent's does), it moves to where the answer itself starts.
+// subagent's does), it moves to where the answer itself starts. `mark` is
+// the pressed button's number, 0 for none: the answer is found by its button
+// first, and by its opening where the button is not found.
 //
 // The helper is asked where one is ready, which takes a fraction of a second;
 // else a fresh script is run, which takes a second and more. `why` is as the
@@ -1191,13 +1214,14 @@ async function jump(
   helper: Helper,
   answer: string,
   question: string,
+  mark: number,
 ): Promise<Jumped> {
   const began = Date.now()
   const took = () => `${Date.now() - began}ms`
   let how = 'no helper'
 
   if (helper.folder !== undefined) {
-    const said = await ask($, helper, answer, question)
+    const said = await ask($, helper, answer, question, mark)
 
     if (!said.startsWith(UNANSWERED)) {
       return {
@@ -1217,6 +1241,7 @@ async function jump(
         ...scriptOf($.plugin.root),
         ...(answer === '' ? [] : ['-Answer', answer]),
         ...(question === '' ? [] : ['-Head', question]),
+        ...(mark === 0 ? [] : ['-Mark', String(mark)]),
       ],
       { timeoutMs: 20_000 },
     )
@@ -1265,6 +1290,9 @@ export const register: Register = (on, options) => {
   // The answers, by id, whose button was pressed and whose jump has not yet
   // ended.
   const jumping = new Set<string>()
+  // The number each answer's button carries on the desktop, by the answer's
+  // id, given out as the buttons are first drawn.
+  const marks = new Map<string, number>()
   // Whether the pane's sample button is being tried.
   let isTrying = false
 
@@ -1324,7 +1352,7 @@ export const register: Register = (on, options) => {
 
     want(helper)
 
-    const { why, how } = await jump($, helper, '', latestQuestion)
+    const { why, how } = await jump($, helper, '', latestQuestion, 0)
 
     trace = `/top: ${how}`
     await keep($, TRACE_KEY, trace)
@@ -1390,9 +1418,15 @@ export const register: Register = (on, options) => {
     const { Box } = $.ui.resolve(e)
     const id = e.requestId
     const answer = lettersOf(e.props.text)
+    // The script finds the pressed button by its number on the desktop
+    // alone: a terminal may draw the characters that carry it.
+    let mark = 0
+
     // A button on the desktop app is about to be in view: a helper is
     // wanted, so that a press on it finds one ready.
     if (e.surface === 'desktop') {
+      mark = marks.get(id) ?? (marks.size % MARKS) + 1
+      marks.set(id, mark)
       want(helper)
     }
 
@@ -1410,9 +1444,9 @@ export const register: Register = (on, options) => {
       want(helper)
 
       try {
-        const { why, how } = await jump($, helper, answer, '')
+        const { why, how } = await jump($, helper, answer, '', mark)
 
-        trace = `button: ${how}`
+        trace = `button #${mark}: ${how}`
 
         if (why !== undefined) {
           $.ui.toast(TEXT[lang].jumpFailed(why))
@@ -1434,6 +1468,7 @@ export const register: Register = (on, options) => {
           name: 'to-question',
           isWaiting: jumping.has(id),
           press,
+          sign: mark === 0 ? '' : signOf(mark),
         })}
       </Box>
     )
