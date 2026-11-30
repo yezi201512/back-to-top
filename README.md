@@ -28,7 +28,24 @@ scrolls the conversation back to the question that answer replied to.
 
 ## Install
 
-Install it from a terminal (PowerShell), with one command:
+There are two ways. Either one ends in the same place; use whichever you are
+more at home with.
+
+### In the desktop app
+
+1. In the sidebar, open **Customize**, then **Plugins**. (Where the sidebar
+   shows **Plugins** itself, open that.)
+2. Select **Add**, then **Add marketplace**, then **Add from a repository**.
+3. In the **URL** field enter `yezi201512/back-to-top`, and select **Sync**.
+4. Find **back-to-top** among the plugins and add it.
+5. Start a new session, or type `/reload-plugins` in one that is open.
+
+If the plugin does not show up in a session afterwards, install it from a
+terminal instead.
+
+### From a terminal
+
+In PowerShell, one command:
 
 ```
 claude plugin install back-to-top --marketplace yezi201512/back-to-top
@@ -36,19 +53,20 @@ claude plugin install back-to-top --marketplace yezi201512/back-to-top
 
 It adds this repository as a plugin source and installs the plugin for your
 user account. Then start a new session in the desktop app, or type
-`/reload-plugins` in one that is open. The desktop app and the
-command line share their plugin settings, so what is installed from the
-terminal is what the app loads.
+`/reload-plugins` in one that is open. The desktop app and the command line
+share their plugin settings, so what is installed from the terminal is what
+the app loads.
 
-Two things that trip people up:
+If PowerShell says `claude` is not recognized, set up the Claude Code command
+line first, as its [setup guide](https://code.claude.com/docs/en/setup)
+describes, and run the command again.
 
-- **Do not type the command into the desktop app's message box.** A line that
-  starts with `/plugin` is not a command there; the app sends it to Claude as
-  an ordinary message, and Claude answers that it cannot run it.
-- **`claude` has to be known to your terminal.** If PowerShell says it is not
-  recognized, set up the Claude Code command line first, as its
-  [setup guide](https://code.claude.com/docs/en/setup) describes, and run the
-  command above again.
+### Not in the message box
+
+Do not type an install command where you type messages to Claude. In the
+desktop app a line that starts with `/plugin` is not a command there; the app
+sends it to Claude as an ordinary message, and Claude answers that it cannot
+run it.
 
 ## Choosing a style
 
