@@ -6,8 +6,7 @@
 
 One press at the end of a long answer, and you are back at your question.
 
-A plugin for the **Claude Code desktop app on Windows**. It does not work on
-macOS or Linux, or in the terminal.
+A plugin for the **Claude Code desktop app on Windows**.
 
 ![You ask a question; the answer grows long and pushes the question out of view; one press on the button under the answer brings the view back to the question](assets/demo.svg)
 

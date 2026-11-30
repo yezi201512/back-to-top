@@ -6,7 +6,7 @@
 
 读完一条长回答，点一下，就回到你的提问。
 
-这是给 **Claude Code 桌面端（Windows）** 用的插件。macOS、Linux 和终端里都用不了。
+这是给 **Claude Code 桌面端（Windows）** 用的插件。
 
 ![你提了一个问题；回答越来越长，把提问挤出了视野；在回答下方点一下按钮，视图就回到提问处](assets/demo.zh-CN.svg)
 
