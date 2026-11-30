@@ -2,7 +2,7 @@
 
 # Back to top · 回到开头
 
-[English](README.md)
+[English](README.md) | **简体中文**
 
 读完一条长回答，点一下，就回到你的提问。
 

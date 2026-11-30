@@ -2,7 +2,7 @@
 
 # Back to top
 
-[简体中文](README.zh-CN.md)
+**English** | [简体中文](README.zh-CN.md)
 
 One press at the end of a long answer, and you are back at your question.
 
