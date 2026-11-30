@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Back to top">
+  <!-- The plugin's ring button: an arrow in a ring whose lower half thins
+       out into dots, as the dots beside the button do. The source of
+       .claude-plugin/icon.png, which is this drawn at 1024 pixels. -->
+  <rect width="120" height="120" fill="#1F1E1D"/>
+  <path d="M28 60A32 32 0 0 1 92 60" fill="none" stroke="#F4F1EA" stroke-width="8" stroke-linecap="round"/>
+  <g fill="#F4F1EA">
+    <circle cx="89.2" cy="73" r="4" opacity="0.85"/>
+    <circle cx="30.8" cy="73" r="4" opacity="0.85"/>
+    <circle cx="80.6" cy="84.5" r="3.4" opacity="0.6"/>
+    <circle cx="39.4" cy="84.5" r="3.4" opacity="0.6"/>
+    <circle cx="68.8" cy="90.8" r="2.8" opacity="0.38"/>
+    <circle cx="51.2" cy="90.8" r="2.8" opacity="0.38"/>
+  </g>
+  <path d="M60 78V44M46 58l14-14 14 14" fill="none" stroke="#F4F1EA" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
