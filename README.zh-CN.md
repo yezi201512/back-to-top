@@ -24,17 +24,23 @@
 
 ## 安装
 
-在 Claude Code 会话的输入框里输入：
-
-```
-/plugin install back-to-top --marketplace yezi201512/back-to-top
-```
-
-按提示输入 `y` 添加这个来源，再选择安装范围。也可以在命令行里执行：
+在终端（PowerShell）里执行一行命令：
 
 ```
 claude plugin install back-to-top --marketplace yezi201512/back-to-top
 ```
+
+它会把这个仓库添加为插件来源，并把插件装到你的用户范围。装好后在桌面端新开一个
+会话，或者在已经打开的会话里输入 `/reload-plugins`。桌面端和命令行共用同一份插件设置，所以在终端里装上的，
+桌面端就会加载。
+
+两个容易踩的坑：
+
+- **不要把命令输进桌面端的聊天输入框。** 在那里，以 `/plugin` 开头的一行不是命令，
+  应用会把它当成普通消息发给 Claude，Claude 会回答它执行不了。
+- **终端要认识 `claude` 这个命令。** 如果 PowerShell 提示找不到它，先按
+  [安装说明](https://code.claude.com/docs/en/setup)装好 Claude Code 命令行，
+  再执行上面那行命令。
 
 ## 选择样式
 
