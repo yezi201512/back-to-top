@@ -8,7 +8,7 @@
 
 这是给 **Claude Code 桌面端（Windows）** 用的插件。macOS、Linux 和终端里都用不了。
 
-![长回答把提问挤出了视野；在回答下方点一下按钮，视图就回到提问处](assets/demo.svg)
+![你提了一个问题；回答越来越长，把提问挤出了视野；在回答下方点一下按钮，视图就回到提问处](assets/demo.zh-CN.svg)
 
 *上面的动画是示意图，演示插件做的事，不是应用的实际录屏。*
 
@@ -40,7 +40,7 @@ claude plugin install back-to-top --marketplace yezi201512/back-to-top
 
 自带四套搭配好的预设：
 
-![四套预设：link 文字链、rule-fade 渐隐分割线、dots 点线圆钮、three 三点圆钮](assets/looks.svg)
+![四套预设：文字链、渐隐分割线、点线圆钮、三点圆钮](assets/looks.zh-CN.svg)
 
 `/top-style` 里还有四项可以自由搭配。每次改动都会立刻生效，对话里的按钮和预览同时
 变化，并且会保存下来，下次打开会话还在。

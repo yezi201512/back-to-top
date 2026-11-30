@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 256" width="720" height="256" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" role="img" aria-label="四套预设：文字链、渐隐分割线、点线圆钮、三点圆钮。">
+<!-- The four looks kept by name, drawn as the plugin draws them. Written by a script. -->
+<defs><linearGradient id="toLeft" x1="1" x2="0"><stop offset="0" stop-color="#8A8A8A"/><stop offset="1" stop-color="#8A8A8A" stop-opacity="0"/></linearGradient><linearGradient id="toRight" x1="0" x2="1"><stop offset="0" stop-color="#8A8A8A"/><stop offset="1" stop-color="#8A8A8A" stop-opacity="0"/></linearGradient></defs>
+<rect x="0.5" y="0.5" width="719" height="255" rx="12" fill="#FAF9F5" stroke="#D8D4CA"/>
+<text x="28" y="40" font-size="14" fill="#3D3D3A">文字链</text>
+<text x="28" y="56" font-size="11" fill="#8A8A8A" font-family="ui-monospace, Consolas, monospace">link</text>
+<text x="170" y="46" font-size="14" fill="#666666">回到开头 ↑</text>
+<path d="M16 70H704" stroke="#ECE8DF"/>
+<text x="28" y="98" font-size="14" fill="#3D3D3A">渐隐分割线</text>
+<text x="28" y="114" font-size="11" fill="#8A8A8A" font-family="ui-monospace, Consolas, monospace">rule-fade</text>
+<text x="430" y="104" font-size="14" fill="#666666" text-anchor="middle">回到开头 ↑</text>
+<rect x="210" y="99" width="170" height="1.2" fill="url(#toLeft)"/>
+<rect x="480" y="99" width="170" height="1.2" fill="url(#toRight)"/>
+<path d="M16 128H704" stroke="#ECE8DF"/>
+<text x="28" y="156" font-size="14" fill="#3D3D3A">点线圆钮</text>
+<text x="28" y="172" font-size="11" fill="#8A8A8A" font-family="ui-monospace, Consolas, monospace">dots</text>
+<circle cx="430" cy="157" r="13" fill="none" stroke="#8A8A8A" stroke-width="1.5"/><path d="M430 162v-10M425.5 156.5l4.5-4.5 4.5 4.5" fill="none" stroke="#5B5956" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="402" cy="157" r="2.3" fill="#8A8A8A" opacity="0.85"/>
+<circle cx="458" cy="157" r="2.3" fill="#8A8A8A" opacity="0.85"/>
+<circle cx="389" cy="157" r="2.139" fill="#8A8A8A" opacity="0.714"/>
+<circle cx="471" cy="157" r="2.139" fill="#8A8A8A" opacity="0.714"/>
+<circle cx="374.44" cy="157" r="1.989" fill="#8A8A8A" opacity="0.6"/>
+<circle cx="485.56" cy="157" r="1.989" fill="#8A8A8A" opacity="0.6"/>
+<circle cx="358.133" cy="157" r="1.85" fill="#8A8A8A" opacity="0.504"/>
+<circle cx="501.867" cy="157" r="1.85" fill="#8A8A8A" opacity="0.504"/>
+<circle cx="339.869" cy="157" r="1.721" fill="#8A8A8A" opacity="0.423"/>
+<circle cx="520.131" cy="157" r="1.721" fill="#8A8A8A" opacity="0.423"/>
+<circle cx="319.413" cy="157" r="1.6" fill="#8A8A8A" opacity="0.355"/>
+<circle cx="540.587" cy="157" r="1.6" fill="#8A8A8A" opacity="0.355"/>
+<circle cx="296.503" cy="157" r="1.488" fill="#8A8A8A" opacity="0.299"/>
+<circle cx="563.497" cy="157" r="1.488" fill="#8A8A8A" opacity="0.299"/>
+<circle cx="270.843" cy="157" r="1.384" fill="#8A8A8A" opacity="0.251"/>
+<circle cx="589.157" cy="157" r="1.384" fill="#8A8A8A" opacity="0.251"/>
+<circle cx="242.104" cy="157" r="1.287" fill="#8A8A8A" opacity="0.211"/>
+<circle cx="617.896" cy="157" r="1.287" fill="#8A8A8A" opacity="0.211"/>
+<circle cx="209.916" cy="157" r="1.197" fill="#8A8A8A" opacity="0.177"/>
+<circle cx="650.084" cy="157" r="1.197" fill="#8A8A8A" opacity="0.177"/>
+<path d="M16 186H704" stroke="#ECE8DF"/>
+<text x="28" y="214" font-size="14" fill="#3D3D3A">三点圆钮</text>
+<text x="28" y="230" font-size="11" fill="#8A8A8A" font-family="ui-monospace, Consolas, monospace">three</text>
+<circle cx="430" cy="215" r="13" fill="none" stroke="#8A8A8A" stroke-width="1.5"/><path d="M430 220v-10M425.5 214.5l4.5-4.5 4.5 4.5" fill="none" stroke="#5B5956" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="400" cy="215" r="2.3" fill="#8A8A8A" opacity="0.85"/>
+<circle cx="460" cy="215" r="2.3" fill="#8A8A8A" opacity="0.85"/>
+<circle cx="386" cy="215" r="2.3" fill="#8A8A8A" opacity="0.6"/>
+<circle cx="474" cy="215" r="2.3" fill="#8A8A8A" opacity="0.6"/>
+<circle cx="372" cy="215" r="2.3" fill="#8A8A8A" opacity="0.35"/>
+<circle cx="488" cy="215" r="2.3" fill="#8A8A8A" opacity="0.35"/>
+</svg>
