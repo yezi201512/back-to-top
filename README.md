@@ -13,8 +13,8 @@ conversation back to the question that answer replied to.
   or more, so it is in view when you reach the end of an answer and out of the
   way near its start.
 - **`/top`** jumps to your most recent question from anywhere.
-- **`/top-style`** opens a style chooser above the prompt, with a live sample.
-  Run it again, or press Done, to close it.
+- **`/top-style`** opens a style panel beside the conversation, with a live
+  sample.
 
 ## Install
 
@@ -42,11 +42,11 @@ every answer and in the sample, and is remembered for later sessions.
 | Position | Left, center or right |
 | While loading | Hopping dots, an orbiting arc, a spinner, or a rising arrow |
 
-Five ready-made combinations are offered as presets. You can also set one
+Four ready-made combinations are offered as presets. You can also set one
 directly, for example `/top-style dots`.
 
 The interface is available in English and Chinese. It follows your system
-language, and you can switch it in the style chooser.
+language, and you can switch it in the style panel.
 
 ## How it works
 

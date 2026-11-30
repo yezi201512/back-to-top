@@ -2,6 +2,11 @@ import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
 const COMMAND = 'top'
 const STYLE_COMMAND = 'top-style'
+// The pane the look is chosen in. (For a while it was chosen in the band above
+// the prompt instead: the band is short and one row wide, so the choices had
+// to be squeezed into five rows, and in English the first of them ran past the
+// band's right edge.)
+const PANE = 'top-style'
 const LETTERS = 20
 // An answer gets the button once it is about this many rows tall: by then
 // its question has likely scrolled out of view above it.
@@ -96,11 +101,10 @@ type Align = (typeof ALIGNS)[number]
 type Wait = (typeof WAITS)[number]
 type Look = { form: Form; sides: Sides; align: Align; wait: Wait }
 
-const PRESET_IDS = ['link', 'rule-full', 'rule-fade', 'dots', 'three'] as const
+const PRESET_IDS = ['link', 'rule-fade', 'dots', 'three'] as const
 type Preset = (typeof PRESET_IDS)[number]
 const PRESETS: Record<Preset, Look> = {
   link: { form: 'text', sides: 'none', align: 'left', wait: 'hop' },
-  'rule-full': { form: 'text', sides: 'full', align: 'center', wait: 'hop' },
   'rule-fade': { form: 'text', sides: 'fade', align: 'center', wait: 'hop' },
   dots: { form: 'ring', sides: 'trail', align: 'center', wait: 'hop' },
   three: { form: 'ring', sides: 'three', align: 'center', wait: 'hop' },
@@ -144,20 +148,21 @@ type Words = {
   aligns: Record<Align, string>
   waits: Record<Wait, string>
   presets: Record<Preset, string>
-  // The band.
-  title: string
-  presetsTitle: string
+  // The pane.
+  paneTitle: string
+  sampleTitle: string
   formTitle: string
   sidesTitle: string
   alignTitle: string
   waitTitle: string
-  tryIt: string
-  done: string
+  presetsTitle: string
+  langTitle: string
+  now: (look: string) => string
   // The commands.
   topCommand: string
   styleCommand: string
   opened: string
-  closed: string
+  unplaced: string
   current: (look: string) => string
   noSuch: (typed: string, presets: string) => string
   switched: (look: string) => string
@@ -192,8 +197,7 @@ const zhNames = {
   },
   presets: {
     link: '文字链',
-    'rule-full': '通栏分隔线',
-    'rule-fade': '居中渐隐分隔线',
+    'rule-fade': '渐隐分割线',
     dots: '点线圆钮',
     three: '三点圆钮',
   },
@@ -216,7 +220,6 @@ const enNames = {
   },
   presets: {
     link: 'Text link',
-    'rule-full': 'Full rule',
     'rule-fade': 'Fading rule',
     dots: 'Dot-trail ring',
     three: 'Three-dot ring',
@@ -227,18 +230,19 @@ const TEXT: Record<Lang, Words> = {
     name: '回到开头',
     nameWidth: 60,
     ...zhNames,
-    title: '按钮样式',
-    presetsTitle: '预设',
+    paneTitle: '回到开头 · 样式',
+    sampleTitle: '预览（点一下按钮可以看加载时的样子）',
     formTitle: '按钮形态',
     sidesTitle: '两侧装饰',
     alignTitle: '对齐位置',
     waitTitle: '加载动画',
-    tryIt: '点一下上面预览里的按钮可以试看',
-    done: '确认',
+    presetsTitle: '预设搭配',
+    langTitle: '语言',
+    now: look => `当前：${look}`,
     topCommand: '跳到最近一条提问',
-    styleCommand: '在输入框上方打开或收起「回到开头」按钮的样式选择',
-    opened: '已在输入框上方打开样式选择，再输入一次或点「确认」收起。',
-    closed: '已收起样式选择。',
+    styleCommand: '打开「回到开头」按钮的样式面板',
+    opened: '已打开样式面板。',
+    unplaced: '样式面板现在没法显示。',
     current: look => `当前样式：${look}。`,
     noSuch: (typed, presets) => `没有叫「${typed}」的样式。预设：${presets}。`,
     switched: look => `按钮样式已切换为：${look}。`,
@@ -261,20 +265,19 @@ const TEXT: Record<Lang, Words> = {
     name: 'Back to top',
     nameWidth: 84,
     ...enNames,
-    title: 'Button style',
-    presetsTitle: 'Presets',
+    paneTitle: 'Back to top · Style',
+    sampleTitle: 'Sample (click the button to see it loading)',
     formTitle: 'Button',
     sidesTitle: 'Beside it',
     alignTitle: 'Position',
     waitTitle: 'While loading',
-    tryIt: 'Click the sample above to try it',
-    done: 'Done',
+    presetsTitle: 'Presets',
+    langTitle: 'Language',
+    now: look => `Now: ${look}`,
     topCommand: 'Jump to your latest question',
-    styleCommand:
-      'Open or close the style chooser for the "Back to top" button, above the prompt',
-    opened:
-      'Style chooser opened above the prompt. Run this again or press Done to close it. ',
-    closed: 'Style chooser closed. ',
+    styleCommand: 'Open the style panel for the "Back to top" button',
+    opened: 'Style panel opened. ',
+    unplaced: 'The style panel cannot be shown right now. ',
     current: look => `Current style: ${look}.`,
     noSuch: (typed, presets) =>
       `No style is named "${typed}". Presets: ${presets}.`,
@@ -1091,9 +1094,7 @@ export const register: Register = (on, options) => {
   // The answers, by id, whose button was pressed and whose jump has not yet
   // ended.
   const jumping = new Set<string>()
-  // Whether the look is being chosen, in the band above the prompt; and
-  // whether the sample button there is being tried.
-  let isChoosing = false
+  // Whether the pane's sample button is being tried.
   let isTrying = false
 
   on('session.start', async ($, e, next) => {
@@ -1150,8 +1151,8 @@ export const register: Register = (on, options) => {
     isTextDisplayOnly: true as const,
   }))
 
-  // With nothing after it, opens the band the look is chosen in, or closes
-  // it when open; with a look's name or its four words, takes that look.
+  // With nothing after it, opens the pane the look is chosen in; with a
+  // look's name or its four words, takes that look.
   on('command.run', { command: STYLE_COMMAND }, async ($, e) => {
     const say = (text: string) => ({ text, isTextDisplayOnly: true as const })
     // A caller other than the prompt may leave the arguments out altogether.
@@ -1159,11 +1160,10 @@ export const register: Register = (on, options) => {
     const words = TEXT[lang]
 
     if (typed === '') {
-      isChoosing = !isChoosing
-      $.ui.invalidate('ui.render')
+      const opened = await $.ui.open({ id: PANE, title: words.paneTitle })
 
       return say(
-        (isChoosing ? words.opened : words.closed) +
+        (opened.isPlaced ? words.opened : words.unplaced) +
           words.current(words.describe(look)),
       )
     }
@@ -1240,17 +1240,11 @@ export const register: Register = (on, options) => {
     )
   })
 
-  // The look is chosen in the band above the prompt, while it is open: a
-  // sample of the row as it now is, whose button waits a moment when pressed
-  // and goes nowhere; then a row for each of the four choices, its name and a
-  // button for each thing it can be, the one in use marked; the looks kept by
-  // name; the two languages; and a button that closes it. Closed, the band is
-  // left as it would have been; a survey has the band to itself.
-  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => {
-    if (!isChoosing || e.props.hasSurvey) {
-      return next(e)
-    }
-
+  // The pane the look is chosen in: a sample of the row as it now is, whose
+  // button waits a moment when pressed and goes nowhere; then one group of
+  // buttons for each of the four choices, the one in use marked; the looks
+  // kept by name; the two languages; and the look in use, in words.
+  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const words = TEXT[lang]
     // Takes a look: drawn with at once, here and under every answer, then
@@ -1265,11 +1259,12 @@ export const register: Register = (on, options) => {
         $.ui.toast(TEXT[lang].notKept(problem))
       }
     }
-    // Takes a language, the same way.
+    // Takes a language, the same way; the pane's title follows it.
     const speak = (wanted: Lang) => async () => {
       lang = wanted
       $.ui.invalidate('ui.render')
       await keep($, LANG_KEY, wanted)
+      await $.ui.open({ id: PANE, title: TEXT[wanted].paneTitle })
     }
     const tryIt = async () => {
       if (isTrying) {
@@ -1286,28 +1281,16 @@ export const register: Register = (on, options) => {
         $.ui.invalidate('ui.render')
       }
     }
-    const close = () => {
-      isChoosing = false
-      $.ui.invalidate('ui.render')
-    }
-    // One group: what it chooses, then its buttons, and any words after them.
-    const group = (
-      title: string,
-      buttons: readonly RenderElement[],
-      after?: string,
-    ) => (
-      <Box flexDirection="row" alignItems="center" gap="sm">
-        {title !== '' && (
-          <Text size="footnote" dimColor>
-            {title}
-          </Text>
-        )}
-        {buttons}
-        {after !== undefined && (
-          <Text size="footnote" dimColor>
-            {after}
-          </Text>
-        )}
+    // One group: what it chooses on a row of its own, then its buttons, which
+    // wrap where the pane is narrow.
+    const group = (title: string, buttons: readonly RenderElement[]) => (
+      <Box flexDirection="column">
+        <Text size="footnote" dimColor>
+          {title}
+        </Text>
+        <Box flexDirection="row" flexWrap="wrap" gap="xs">
+          {buttons}
+        </Box>
       </Box>
     )
     // One choice: a button for each thing it can be.
@@ -1318,7 +1301,6 @@ export const register: Register = (on, options) => {
       names: Record<T, string>,
       now: T,
       withIt: (one: T) => Look,
-      after?: string,
     ) =>
       group(
         title,
@@ -1331,99 +1313,73 @@ export const register: Register = (on, options) => {
             {names[one]}
           </Button>
         )),
-        after,
       )
     // A look kept by name names no waiting of its own: taking one keeps the
     // waiting chosen, and one is marked as in use whatever the waiting is.
     const named = (id: Preset): Look => ({ ...PRESETS[id], wait: look.wait })
     const spec = specOf(look)
 
-    // The band is given little height (some 260 pixels on the desktop, past
-    // which it scrolls and what is below is out of sight), so the whole is
-    // kept to five rows: a heading that also holds the looks kept by name,
-    // the languages and the button that closes; the sample, in a frame of its
-    // own, with no room above or below it; and three rows of choices, the two
-    // shortest choices sharing one. Groups that share a row wrap where the
-    // band is narrow.
     return (
-      <Box flexDirection="column" gap="sm">
-        <Box flexDirection="row" alignItems="center" gap="md">
-          <Text weight="medium">{words.title}</Text>
-          <Box flexDirection="row" flexWrap="wrap" flexShrink={1}>
-            {group(
-              words.presetsTitle,
-              PRESET_IDS.map(id => (
-                <Button
-                  key={`preset-${id}`}
-                  variant={
-                    specOf(named(id)) === spec ? 'primary' : 'secondary'
-                  }
-                  onPress={take(named(id))}
-                >
-                  {words.presets[id]}
-                </Button>
-              )),
-            )}
-          </Box>
-          <Box flexGrow={1} />
-          {group(
-            '',
-            LANGS.map(one => (
-              <Button
-                key={`lang-${one}`}
-                variant={one === lang ? 'primary' : 'secondary'}
-                onPress={speak(one)}
-              >
-                {LANG_NAMES[one]}
-              </Button>
-            )),
-          )}
-          <Button key="close" role="dismiss" onPress={close}>
-            {words.done}
-          </Button>
-        </Box>
-        <Box
-          flexDirection="column"
-          borderStyle="round"
-          borderColor="subtle"
-          paddingX="md"
-        >
+      <Box flexDirection="column" gap={1} paddingX={1}>
+        <Box flexDirection="column">
+          <Text size="footnote" dimColor>
+            {words.sampleTitle}
+          </Text>
           {drawRow($, e, {
             look,
             lang,
             name: 'sample',
             isWaiting: isTrying,
             press: tryIt,
-            isTight: true,
           })}
         </Box>
-        <Box flexDirection="row" flexWrap="wrap" columnGap="lg" rowGap="sm">
-          {choice('form', words.formTitle, FORMS, words.forms, look.form, form => ({
-            ...look,
-            form,
-          }))}
-          {choice(
-            'align',
-            words.alignTitle,
-            ALIGNS,
-            words.aligns,
-            look.align,
-            align => ({ ...look, align }),
-          )}
-        </Box>
+        {choice('form', words.formTitle, FORMS, words.forms, look.form, form => ({
+          ...look,
+          form,
+        }))}
         {choice('sides', words.sidesTitle, SIDES, words.sides, look.sides, sides => ({
           ...look,
           sides,
         }))}
         {choice(
-          'wait',
-          words.waitTitle,
-          WAITS,
-          words.waits,
-          look.wait,
-          wait => ({ ...look, wait }),
-          words.tryIt,
+          'align',
+          words.alignTitle,
+          ALIGNS,
+          words.aligns,
+          look.align,
+          align => ({ ...look, align }),
         )}
+        {choice('wait', words.waitTitle, WAITS, words.waits, look.wait, wait => ({
+          ...look,
+          wait,
+        }))}
+        {group(
+          words.presetsTitle,
+          PRESET_IDS.map(id => (
+            <Button
+              key={`preset-${id}`}
+              variant={specOf(named(id)) === spec ? 'primary' : 'secondary'}
+              onPress={take(named(id))}
+            >
+              {words.presets[id]}
+            </Button>
+          )),
+        )}
+        {group(
+          words.langTitle,
+          LANGS.map(one => (
+            <Button
+              key={`lang-${one}`}
+              variant={one === lang ? 'primary' : 'secondary'}
+              onPress={speak(one)}
+            >
+              {LANG_NAMES[one]}
+            </Button>
+          )),
+        )}
+        <Text size="footnote" dimColor>
+          {words.now(words.describe(look))}
+        </Text>
       </Box>
     )
   })

@@ -10,18 +10,17 @@ const ANSWER = {
   component: 'AssistantMessage',
 } as const
 
-// The band above the prompt, where the look is chosen.
-const BAND = {
+// The pane the look is chosen in.
+const PANE = {
   plugin: 'back-to-top',
   surface: 'desktop',
-  component: 'AbovePrompt',
-  requestId: 'above-prompt',
+  component: 'Pane',
+  requestId: 'top-style',
   props: {
-    hasSurvey: false,
-    isCollapsed: false,
-    isWorking: false,
-    maxRows: 30,
-    bodyColumns: 80,
+    title: '回到开头 · 样式',
+    isFocused: false,
+    bodyColumns: 60,
+    placement: 'dock',
     scroll: { offset: 0, bodyRows: 30 },
     view: {},
   },
@@ -97,7 +96,7 @@ test('with no look chosen the button is a link: its words alone, nothing beside 
 })
 
 // The looks kept by name, as the option names one to start from.
-for (const style of ['rule-full', 'rule-fade'] as const) {
+for (const style of ['rule-fade'] as const) {
   test(`the ${style} look draws the words with a rule beside them`, { options: { style, language: 'zh' } }, async $ => {
     for (const surface of ['desktop', 'terminal'] as const) {
       const ui = await $.ui.mount({
@@ -216,61 +215,41 @@ test('a kept value that names no look leaves the look the option names', { optio
   await ui.unmount()
 })
 
-// Opens the choosing of the look, or closes it, as the person's command does.
-const toggle = ($: Engine) =>
-  $.command.run({ ...TYPED, command: 'top-style', args: '' })
+// The hook that stands for the surface seating a pane: it records each open,
+// with the title asked for, and answers that the pane was placed.
+const panes = (on: On) => {
+  const opened: { id: string; title?: string }[] = []
+  on('ui.open', (_, e) => {
+    opened.push({ id: e.id, title: e.title })
 
-test('the band is left alone until the look is being chosen, and again once that is closed', ZH, async $ => {
-  const before = await $.ui.mount(BAND)
-
-  expect(await before.find({ type: 'Button' })).toBeUndefined()
-  await before.unmount()
-
-  expect((await toggle($)).text).toContain('已在输入框上方打开样式选择')
-
-  const open = await $.ui.mount(BAND)
-
-  expect(await open.find({ type: 'Button', key: 'sample' })).toBeDefined()
-  expect(await open.find({ type: 'Button', key: 'form-ring' })).toBeDefined()
-
-  // Its own button closes it.
-  await open.press({ key: 'close' })
-  expect(await open.find({ type: 'Button' })).toBeUndefined()
-  await open.unmount()
-
-  // And so does the command, run again while it is open.
-  await toggle($)
-  expect((await toggle($)).text).toContain('已收起样式选择')
-
-  const after = await $.ui.mount(BAND)
-
-  expect(await after.find({ type: 'Button' })).toBeUndefined()
-  await after.unmount()
-})
-
-test('a survey has the band to itself, even while the look is being chosen', ZH, async $ => {
-  await toggle($)
-
-  const band = await $.ui.mount({
-    ...BAND,
-    props: { ...BAND.props, hasSurvey: true },
+    return { value: { isPlaced: true } }
   })
 
-  expect(await band.find({ type: 'Button' })).toBeUndefined()
-  await band.unmount()
+  return opened
+}
+
+// The command with nothing after it, as the person types it.
+const ask = ($: Engine) =>
+  $.command.run({ ...TYPED, command: 'top-style', args: '' })
+
+test('/top-style with nothing after it opens the pane and says the look in use', ZH, async ($, on) => {
+  const opened = panes(on)
+  const said = await ask($)
+
+  expect(opened).toEqual([{ id: 'top-style', title: '回到开头 · 样式' }])
+  expect(said.text).toContain('已打开样式面板')
+  expect(said.text).toContain('当前样式：文字 · 两侧无 · 靠左')
 })
 
-test('the band shows a sample and a button for each choice, and a press takes and keeps the look', ZH, async ($, on) => {
+test('the pane shows a sample and a button for each choice, and a press takes and keeps the look', ZH, async ($, on) => {
   const kept = store(on)
-
-  await toggle($)
-
-  const pane = await $.ui.mount(BAND)
+  const pane = await $.ui.mount(PANE)
 
   // The sample is the row as it now is: the link, its words and no ring.
   expect(await pane.find({ type: 'Button', key: 'sample' })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /回到开头\s+↑/ })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /^↑$/ })).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /当前：文字 · 两侧无 · 靠左/ })).toBeDefined()
 
   await pane.press({ key: 'form-ring' })
   await pane.press({ key: 'sides-three' })
@@ -280,12 +259,18 @@ test('the band shows a sample and a button for each choice, and a press takes an
   // The sample is drawn again with the look taken: the ring.
   expect(kept.look).toBe('ring:three:center:arc')
   expect(await pane.find({ type: 'Text', text: /^↑$/ })).toBeDefined()
+  expect(
+    await pane.find({
+      type: 'Text',
+      text: /当前：圆环 · 两侧三个圆点 · 居中 · 加载时圆环走弧/,
+    }),
+  ).toBeDefined()
   await pane.unmount()
 
-  // The look taken in the band is the one drawn under an answer.
+  // The look taken in the pane is the one drawn under an answer.
   const ui = await $.ui.mount({
     ...ANSWER,
-    requestId: 'msg-after-band',
+    requestId: 'msg-after-pane',
     props: { text: BODY, isFirstOfReply: true },
   })
 
@@ -293,22 +278,15 @@ test('the band shows a sample and a button for each choice, and a press takes an
   await ui.unmount()
 })
 
-test('a look kept by name is taken from the band with the waiting already chosen', ZH, async ($, on) => {
+test('a look kept by name is taken from the pane with the waiting already chosen', ZH, async ($, on) => {
   const kept = store(on, { look: 'text:none:left:rise' })
   await start($, on)
-  await toggle($)
 
-  const band = await $.ui.mount(BAND)
+  const pane = await $.ui.mount(PANE)
 
-  await band.press({ key: 'preset-dots' })
+  await pane.press({ key: 'preset-dots' })
   expect(kept.look).toBe('ring:trail:center:rise')
-  await band.unmount()
-})
-
-test('/top-style with nothing after it says the look in use', ZH, async $ => {
-  const said = await toggle($)
-
-  expect(said.text).toContain('当前样式：文字 · 两侧无 · 靠左')
+  await pane.unmount()
 })
 
 test('/top-style with a name takes that look and keeps it', ZH, async ($, on) => {
@@ -317,11 +295,11 @@ test('/top-style with a name takes that look and keeps it', ZH, async ($, on) =>
   const said = await $.command.run({
     ...TYPED,
     command: 'top-style',
-    args: 'rule-full',
+    args: 'rule-fade',
   })
 
-  expect(said.text).toContain('按钮样式已切换为：文字 · 两侧通栏细线 · 居中')
-  expect(kept.look).toBe('text:full:center:hop')
+  expect(said.text).toContain('按钮样式已切换为：文字 · 两侧渐隐细线 · 居中')
+  expect(kept.look).toBe('text:fade:center:hop')
 })
 
 test('/top-style refuses a name that is no look', ZH, async $ => {
@@ -334,7 +312,8 @@ test('/top-style refuses a name that is no look', ZH, async $ => {
   expect(said.text).toContain('没有叫「neon」的样式')
 })
 
-test('in English the button, the commands and the band all speak English', EN, async $ => {
+test('in English the button, the commands and the pane all speak English', EN, async ($, on) => {
+  const opened = panes(on)
   const ui = await $.ui.mount({
     ...ANSWER,
     requestId: 'msg-en',
@@ -345,18 +324,19 @@ test('in English the button, the commands and the band all speak English', EN, a
   expect(await ui.find({ type: 'Text', text: /回到开头/ })).toBeUndefined()
   await ui.unmount()
 
-  const said = await toggle($)
+  const said = await ask($)
 
-  expect(said.text).toContain('Style chooser opened above the prompt')
+  expect(opened).toEqual([{ id: 'top-style', title: 'Back to top · Style' }])
+  expect(said.text).toContain('Style panel opened.')
   expect(said.text).toContain(
     'Current style: Text · none beside it · left · hopping dots while loading.',
   )
 
-  const band = await $.ui.mount(BAND)
+  const pane = await $.ui.mount(PANE)
 
-  expect(await band.find({ type: 'Text', text: /^Button style$/ })).toBeDefined()
-  expect(await band.find({ type: 'Text', text: /按钮样式/ })).toBeUndefined()
-  await band.unmount()
+  expect(await pane.find({ type: 'Text', text: /^While loading$/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /加载动画/ })).toBeUndefined()
+  await pane.unmount()
 
   const refused = await $.command.run({
     ...TYPED,
@@ -367,24 +347,24 @@ test('in English the button, the commands and the band all speak English', EN, a
   expect(refused.text).toContain('No style is named "neon"')
 })
 
-test('the band switches the language, at once and for the sessions to come', ZH, async ($, on) => {
+test('the pane switches the language, at once and for the sessions to come', ZH, async ($, on) => {
   const kept = store(on)
+  const opened = panes(on)
+  const pane = await $.ui.mount(PANE)
 
-  await toggle($)
+  expect(await pane.find({ type: 'Text', text: /^加载动画$/ })).toBeDefined()
 
-  const band = await $.ui.mount(BAND)
-
-  expect(await band.find({ type: 'Text', text: /^按钮样式$/ })).toBeDefined()
-
-  await band.press({ key: 'lang-en' })
+  await pane.press({ key: 'lang-en' })
   expect(kept.lang).toBe('en')
-  expect(await band.find({ type: 'Text', text: /^Button style$/ })).toBeDefined()
-  expect(await band.find({ type: 'Text', text: /Back to top\s+↑/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /^While loading$/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /Back to top\s+↑/ })).toBeDefined()
+  // The pane is opened anew under its title in the language taken.
+  expect(opened).toEqual([{ id: 'top-style', title: 'Back to top · Style' }])
 
-  await band.press({ key: 'lang-zh' })
+  await pane.press({ key: 'lang-zh' })
   expect(kept.lang).toBe('zh')
-  expect(await band.find({ type: 'Text', text: /^按钮样式$/ })).toBeDefined()
-  await band.unmount()
+  expect(await pane.find({ type: 'Text', text: /^加载动画$/ })).toBeDefined()
+  await pane.unmount()
 })
 
 test('a language kept in the store wins over the one the option names', ZH, async ($, on) => {

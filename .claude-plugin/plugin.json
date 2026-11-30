@@ -1,6 +1,6 @@
 {
   "name": "back-to-top",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Adds a \"Back to top\" button under each long answer that jumps the conversation back to your question, a /top command, and /top-style to choose how the button looks. 在长回答下方加一个「回到开头」按钮，一键跳回你的提问处。Windows desktop app only.",
   "author": { "name": "yezi201512" },
   "license": "MIT",
@@ -11,9 +11,9 @@
     "style": {
       "type": "string",
       "title": "Initial button style / 初始按钮样式",
-      "description": "The look the button starts with, until one is chosen with /top-style (which then wins). 还没用 /top-style 选过时按钮用哪套预设，选过之后以所选为准。link 文字链 · rule-full 通栏分隔线 · rule-fade 居中渐隐分隔线 · dots 点线圆钮 · three 三点圆钮",
+      "description": "The look the button starts with, until one is chosen with /top-style (which then wins). 还没用 /top-style 选过时按钮用哪套预设，选过之后以所选为准。link 文字链 · rule-fade 渐隐分割线 · dots 点线圆钮 · three 三点圆钮",
       "default": "link",
-      "options": ["link", "rule-full", "rule-fade", "dots", "three"]
+      "options": ["link", "rule-fade", "dots", "three"]
     },
     "language": {
       "type": "string",
