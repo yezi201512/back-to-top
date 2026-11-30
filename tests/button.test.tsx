@@ -436,3 +436,138 @@ test('a summary of text between tool calls gets none', ZH, async $ => {
   expect(await ui.find({ type: 'Button' })).toBeUndefined()
   await ui.unmount()
 })
+
+// How the last jump went, as `/top why` says it.
+const why = async ($: Engine) =>
+  (await $.command.run({ ...TYPED, command: 'top', args: 'why' })).text ?? ''
+
+// A moment, for a helper just wanted to say it is ready.
+declare const setTimeout: (run: () => void, after: number) => unknown
+const moment = () => new Promise<void>(resolve => setTimeout(resolve, 20))
+
+// The hooks that stand for the script that stays: started, it says it is
+// ready and names its folder; each request written there is recorded, and
+// answered with what `says` gives for it. Hands back the requests.
+const helper = (on: On, says: (asked: string) => string = () => 'ok') => {
+  const asked: { path: string; text: string }[] = []
+  const said: string[] = ['ready C:/Temp/back-to-top-1']
+  let wake: (() => void) | undefined
+
+  on('process.spawn', async function* () {
+    for (;;) {
+      const line = said.shift()
+
+      if (line === undefined) {
+        await new Promise<void>(resolve => {
+          wake = resolve
+        })
+      } else {
+        yield { stream: 'stdout' as const, text: `${line}\r\n` }
+      }
+    }
+  })
+  // The wait a request gives the helper before giving up on it: never over
+  // here, where the helper always answers.
+  on('clock.sleep', () => new Promise<never>(() => {}))
+  on('fs.write', (_, e) => {
+    asked.push({ path: e.path, text: e.text })
+
+    const id = /ask-(\d+)\.txt$/.exec(e.path)?.[1]
+
+    said.push(`done ${id} ${says(e.text)}`)
+    wake?.()
+
+    return { value: undefined }
+  })
+
+  return asked
+}
+
+test('with the helper ready, a press asks it for the jump and starts no script', ZH, async ($, on) => {
+  const ran = jumps(on)
+  const kept = store(on)
+  const asked = helper(on)
+
+  await start($, on)
+
+  const ui = await $.ui.mount({
+    ...ANSWER,
+    requestId: 'msg-helped',
+    props: { text: BODY, isFirstOfReply: true },
+  })
+
+  // The helper was wanted when the button was drawn; a moment for it to say
+  // it is ready.
+  await moment()
+  await ui.press({ key: 'to-question' })
+
+  expect(asked.length).toBe(1)
+  expect(asked[0]?.path).toMatch(/back-to-top-1.ask-1\.txt$/)
+  expect(asked[0]?.text).toBe('第行文字第行文字第行文字第行文字第行文字\n\nend\n')
+  expect(ran.length).toBe(0)
+
+  const said = await why($)
+  expect(said).toMatch(/^button: helper \d+ms: ok$/)
+  expect(kept['last-jump']).toBe(said)
+  await ui.unmount()
+})
+
+test('what the helper says went wrong is the jump\'s outcome, and no script is tried after it', ZH, async ($, on) => {
+  const ran = jumps(on)
+
+  store(on)
+  helper(on, () => 'no question, and no such answer, found in the Claude window')
+  await start($, on)
+
+  const ui = await $.ui.mount({
+    ...ANSWER,
+    requestId: 'msg-lost',
+    props: { text: BODY, isFirstOfReply: true },
+  })
+
+  await moment()
+  await ui.press({ key: 'to-question' })
+  expect(await why($)).toMatch(/^button: helper \d+ms: no question, and no such answer/)
+  expect(ran.length).toBe(0)
+  await ui.unmount()
+})
+
+test('/top asks the helper too, for the last question', ZH, async ($, on) => {
+  const ran = jumps(on)
+
+  store(on)
+
+  const asked = helper(on)
+
+  await start($, on)
+
+  const ui = await $.ui.mount({
+    ...ANSWER,
+    requestId: 'msg-top',
+    props: { text: BODY, isFirstOfReply: true },
+  })
+
+  await moment()
+  await $.command.run({ ...TYPED, command: 'top', args: '' })
+
+  expect(asked.map(one => one.text)).toEqual(['\n\nend\n'])
+  expect(ran.length).toBe(0)
+  await ui.unmount()
+})
+
+test('with no helper the fresh script runs, and how the jump went is kept', ZH, async ($, on) => {
+  const ran = jumps(on)
+  const kept = store(on)
+
+  const ui = await $.ui.mount({
+    ...ANSWER,
+    requestId: 'msg-fresh',
+    props: { text: BODY, isFirstOfReply: true },
+  })
+
+  await ui.press({ key: 'to-question' })
+  expect(ran.length).toBe(1)
+  expect(ran[0]).not.toContain('-Serve')
+  expect(String(kept['last-jump'])).toMatch(/^button: no helper; script \d+ms: ok$/)
+  await ui.unmount()
+})

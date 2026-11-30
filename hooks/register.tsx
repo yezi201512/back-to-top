@@ -7,6 +7,10 @@ const STYLE_COMMAND = 'top-style'
 // to be squeezed into five rows, and in English the first of them ran past the
 // band's right edge.)
 const PANE = 'top-style'
+// What `/top` is given to say how the last jump went, and the name the store
+// keeps that under, so it can be read after the session too.
+const WHY = 'why'
+const TRACE_KEY = 'last-jump'
 const LETTERS = 20
 // An answer gets the button once it is about this many rows tall: by then
 // its question has likely scrolled out of view above it.
@@ -1026,43 +1030,206 @@ function drawRow($: EngineInterface, e: Where, row: Row) {
   )
 }
 
-// Runs the script that moves the desktop window's conversation to a question:
-// the one asked right before the answer opening with `answer`, else the one
-// opening with `question`, else the last on screen. Where no question was
-// asked before that answer (a conversation holding only answers handed to it,
-// as a subagent's does), it moves to where the answer itself starts. Resolves
-// to nothing once the view moved, or to why not, as the script or the system
-// said it.
-async function jump(
+// The script that stays: one PowerShell kept running for the session, which
+// has paid for its start and for the accessibility API's (about a second,
+// most of what a jump by a fresh script costs) before any jump is asked for.
+type Helper = {
+  // The folder it reads requests from; none until it is ready, and once it
+  // has left (it leaves when nothing was asked of it for a while).
+  folder?: string
+  // Whether one is wanted while none runs, and what wakes its keeper.
+  isWanted: boolean
+  wake?: () => void
+  // The requests sent so far, and those not yet answered, by id.
+  count: number
+  waiting: Map<string, (said: string) => void>
+}
+
+// How long the helper may take over a jump before the fresh script is run in
+// its place, and how what a request reads opens when the helper did not
+// answer it, with why after.
+const ASK_TIMEOUT = 5000
+const UNANSWERED = 'unanswered'
+// How many times in a row the helper may fail to stay before it is given up
+// for the session, and how soon an end counts as failing.
+const HELPER_TRIES = 3
+const HELPER_STAYED = 10_000
+
+// The command that runs the script, less what one run is told.
+const scriptOf = (root: string) => [
+  POWERSHELL,
+  '-NoProfile',
+  '-NonInteractive',
+  '-ExecutionPolicy',
+  'Bypass',
+  '-File',
+  `${root}/scripts/jump.ps1`,
+]
+
+// Says a helper is wanted: its keeper starts one if none runs.
+const want = (helper: Helper) => {
+  helper.isWanted = true
+  helper.wake?.()
+}
+
+// Runs the helper until it ends, reading what it says: "ready <folder>" once
+// it can be asked, then "done <id> <how it went>" for each jump.
+async function serve($: EngineInterface, helper: Helper): Promise<void> {
+  try {
+    const child = $.process.spawn({
+      argv: [...scriptOf($.plugin.root), '-Serve'],
+    })
+    let rest = ''
+
+    for await (const { stream, text } of child) {
+      if (stream !== 'stdout') {
+        continue
+      }
+
+      const lines = (rest + text).split('\n')
+
+      rest = lines.pop() ?? ''
+
+      for (const raw of lines) {
+        const line = raw.trim()
+
+        if (line.startsWith('ready ')) {
+          helper.folder = line.slice('ready '.length)
+        } else if (line.startsWith('done ')) {
+          const [, id = '', ...said] = line.split(' ')
+
+          helper.waiting.get(id)?.(said.join(' '))
+        }
+      }
+    }
+  } catch {
+    // It could not start, or ended badly: the fresh script serves meanwhile.
+  } finally {
+    helper.folder = undefined
+
+    for (const answer of helper.waiting.values()) {
+      answer(`${UNANSWERED}: the helper left`)
+    }
+  }
+}
+
+// Keeps a helper for as long as the session lasts: starts one when one is
+// wanted, and again when it has left and is wanted anew. Started from
+// `session.start`, whose children live as long as the module.
+async function tend($: EngineInterface, helper: Helper): Promise<void> {
+  let failures = 0
+
+  while (failures < HELPER_TRIES) {
+    if (!helper.isWanted) {
+      await new Promise<void>(resolve => {
+        helper.wake = resolve
+      })
+    }
+
+    helper.isWanted = false
+    helper.wake = undefined
+
+    const began = Date.now()
+
+    await serve($, helper)
+    failures = Date.now() - began < HELPER_STAYED ? failures + 1 : 0
+  }
+}
+
+// Asks the helper for a jump, by a file in its folder. Resolves to what it
+// said: "ok", why not, or UNANSWERED and why when it did not say.
+async function ask(
   $: EngineInterface,
+  helper: Helper,
   answer: string,
   question: string,
-): Promise<string | undefined> {
+): Promise<string> {
+  const id = String(++helper.count)
+
+  try {
+    const answered = new Promise<string>(resolve => {
+      helper.waiting.set(id, resolve)
+    })
+
+    await $.fs.write(
+      `${helper.folder}\\ask-${id}.txt`,
+      `${answer}\n${question}\nend\n`,
+    )
+
+    return await Promise.race([
+      answered,
+      $.clock.sleep(ASK_TIMEOUT).then(() => `${UNANSWERED}: no word in time`),
+    ])
+  } catch (error) {
+    return `${UNANSWERED}: ${error instanceof Error ? error.message : String(error)}`
+  } finally {
+    helper.waiting.delete(id)
+  }
+}
+
+// How a jump went: `why` when the view did not move, and `how` it was tried,
+// for `/top why`.
+type Jumped = { why?: string; how: string }
+
+// Moves the desktop window's conversation to a question: the one asked right
+// before the answer opening with `answer`, else the one opening with
+// `question`, else the last on screen. Where no question was asked before
+// that answer (a conversation holding only answers handed to it, as a
+// subagent's does), it moves to where the answer itself starts.
+//
+// The helper is asked where one is ready, which takes a fraction of a second;
+// else a fresh script is run, which takes a second and more. `why` is as the
+// script or the system said it.
+//
+// (The app's own `$.ui.scroll` was tried for this: the desktop app refuses to
+// move its conversation for a plugin, "transcript not scrollable here". And a
+// hook on the drawing of the questions' rows, even one passing each on
+// untouched, makes the desktop app draw them another way, which the script
+// no longer knows a question by.)
+async function jump(
+  $: EngineInterface,
+  helper: Helper,
+  answer: string,
+  question: string,
+): Promise<Jumped> {
+  const began = Date.now()
+  const took = () => `${Date.now() - began}ms`
+  let how = 'no helper'
+
+  if (helper.folder !== undefined) {
+    const said = await ask($, helper, answer, question)
+
+    if (!said.startsWith(UNANSWERED)) {
+      return {
+        why: said === 'ok' ? undefined : said,
+        how: `helper ${took()}: ${said}`,
+      }
+    }
+
+    how = `helper ${said} after ${took()}`
+  }
+
   try {
     // A parameter with nothing to say is left out: PowerShell refuses an
     // empty value, and a lone '-' as one.
     const ran = await $.process.run(
       [
-        POWERSHELL,
-        '-NoProfile',
-        '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-File',
-        `${$.plugin.root}/scripts/jump.ps1`,
+        ...scriptOf($.plugin.root),
         ...(answer === '' ? [] : ['-Answer', answer]),
         ...(question === '' ? [] : ['-Head', question]),
       ],
       { timeoutMs: 20_000 },
     )
+    const why =
+      ran.exitCode === 0
+        ? undefined
+        : ran.stdout.trim() || ran.stderr.trim() || `exit ${ran.exitCode}`
 
-    if (ran.exitCode === 0) {
-      return undefined
-    }
-
-    return ran.stdout.trim() || ran.stderr.trim() || `exit ${ran.exitCode}`
+    return { why, how: `${how}; script ${took()}: ${why ?? 'ok'}` }
   } catch (error) {
-    return error instanceof Error ? error.message : String(error)
+    const why = error instanceof Error ? error.message : String(error)
+
+    return { why, how: `${how}; script ${took()} threw: ${why}` }
   }
 }
 
@@ -1091,6 +1258,10 @@ export const register: Register = (on, options) => {
   let lang = langOf(options[LANG_FIELD]) ?? machineLang()
   // The opening of the prompt the person sent last; '' until one is sent.
   let latestQuestion = ''
+  // How the last jump went, for `/top why`.
+  let trace = 'no jump yet'
+  // The script that stays, once one is wanted.
+  const helper: Helper = { isWanted: false, count: 0, waiting: new Map() }
   // The answers, by id, whose button was pressed and whose jump has not yet
   // ended.
   const jumping = new Set<string>()
@@ -1120,6 +1291,11 @@ export const register: Register = (on, options) => {
       argumentHint: `[${PRESET_IDS.join('|')}]`,
     })
 
+    // The helper's keeper, for the session's life: it starts a helper once
+    // one is wanted, which is when a button is first drawn. (Off Windows no
+    // helper can start, and the keeper gives up after a few tries.)
+    void tend($, helper)
+
     return next(e)
     // Whatever goes wrong here, the session starts as it would have.
   }).catch(($, e, next) => next(e))
@@ -1140,8 +1316,18 @@ export const register: Register = (on, options) => {
     // Whatever goes wrong here, the prompt is sent as it was.
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: COMMAND }, async $ => {
-    const why = await jump($, '', latestQuestion)
+  on('command.run', { command: COMMAND }, async ($, e) => {
+    // `/top why` says how the last jump went, for when one goes wrong.
+    if (String(e.args ?? '').trim() === WHY) {
+      return { text: trace, isTextDisplayOnly: true as const }
+    }
+
+    want(helper)
+
+    const { why, how } = await jump($, helper, '', latestQuestion)
+
+    trace = `/top: ${how}`
+    await keep($, TRACE_KEY, trace)
 
     return why === undefined
       ? {}
@@ -1204,8 +1390,16 @@ export const register: Register = (on, options) => {
     const { Box } = $.ui.resolve(e)
     const id = e.requestId
     const answer = lettersOf(e.props.text)
-    // One jump at a time for an answer. The ring draws its own waiting, so
-    // it is drawn again when the jump starts and when it ends.
+    // A button on the desktop app is about to be in view: a helper is
+    // wanted, so that a press on it finds one ready.
+    if (e.surface === 'desktop') {
+      want(helper)
+    }
+
+    // One jump at a time for an answer, and the button is drawn waiting
+    // meanwhile: drawn again when the jump starts and when it ends. With a
+    // helper ready that is a quarter of a second, which the person asked to
+    // see all the same, as the sign that the press was taken.
     const press = async () => {
       if (jumping.has(id)) {
         return
@@ -1213,9 +1407,12 @@ export const register: Register = (on, options) => {
 
       jumping.add(id)
       $.ui.invalidate('ui.render')
+      want(helper)
 
       try {
-        const why = await jump($, answer, '')
+        const { why, how } = await jump($, helper, answer, '')
+
+        trace = `button: ${how}`
 
         if (why !== undefined) {
           $.ui.toast(TEXT[lang].jumpFailed(why))
@@ -1224,6 +1421,8 @@ export const register: Register = (on, options) => {
         jumping.delete(id)
         $.ui.invalidate('ui.render')
       }
+
+      await keep($, TRACE_KEY, trace)
     }
 
     return (

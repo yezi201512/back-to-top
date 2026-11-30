@@ -50,10 +50,21 @@ language, and you can switch it in the style panel.
 
 ## How it works
 
-The button runs a small PowerShell script that uses the Windows accessibility
-API (UI Automation) to find your question in the Claude window and set the
+The button has a small PowerShell script use the Windows accessibility API (UI
+Automation) to find your question in the Claude window and set the
 conversation's scroll position. It reads the window's structure and scrolls;
 it types nothing and clicks nothing, and it sends nothing anywhere.
+
+To be quick, the script stays running. The first time a button appears in a
+session the plugin starts it in the background, and from then on a press lands
+in about 0.3 seconds; starting it afresh for every press takes about 1.5. It
+leaves by itself after 15 minutes without a jump and is started again when
+next needed; it also ends when the session ends or the plugin is reloaded.
+While it is not ready, the button falls back to starting the script once,
+which works the same and is only slower.
+
+When a jump goes wrong, `/top why` says how the last one was made, how long it
+took and how it ended.
 
 ## Limitations
 

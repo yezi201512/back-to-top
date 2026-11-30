@@ -1,6 +1,6 @@
 {
   "name": "back-to-top",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Adds a \"Back to top\" button under each long answer that jumps the conversation back to your question, a /top command, and /top-style to choose how the button looks. 在长回答下方加一个「回到开头」按钮，一键跳回你的提问处。Windows desktop app only.",
   "author": { "name": "yezi201512" },
   "license": "MIT",

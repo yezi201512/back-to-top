@@ -11,15 +11,29 @@
 #   -Head    the first letters of the question itself, used when no answer
 #            is named or found; left out for the last question on screen
 #   -Margin  pixels left above the question
+#   -Settle  the longest wait, in milliseconds, for the view to come to rest
+#            after it is moved
 #   -DryRun  find the place and say which kind it is, without moving the view
 #
 # Prints "ok" and exits 0 once the view moved; else a reason, and exits 1.
+#
+#   -Serve   stay, and jump each time one is asked for. Starting a PowerShell
+#            and the accessibility API takes about a second, most of what one
+#            jump costs; a script that stays has paid it once.
+#   -Idle    seconds with nothing asked after which a staying script leaves
+#
+# A staying script makes a folder of its own, prints "ready <folder>", and
+# from then on looks there for files named ask-<id>.txt of three lines: the
+# answer's letters, the question's letters, and "end". It jumps, removes the
+# file, and prints "done <id> ok", or "done <id> <reason>".
 param(
   [string]$Answer = '',
   [string]$Head = '',
   [int]$Margin = 16,
   [int]$Settle = 150,
-  [switch]$DryRun
+  [switch]$DryRun,
+  [switch]$Serve,
+  [int]$Idle = 900
 )
 
 Add-Type -AssemblyName UIAutomationClient
@@ -34,6 +48,14 @@ $isText = New-Object System.Windows.Automation.PropertyCondition(
 $isGroup = New-Object System.Windows.Automation.PropertyCondition(
   $auto::ControlTypeProperty, $types::Group)
 $isEither = New-Object System.Windows.Automation.OrCondition($isText, $isGroup)
+
+# The box that scrolls the conversation, kept from one jump to the next by a
+# script that stays.
+$script:scroller = $null
+
+function Trace([string]$line) {
+  if ($env:BACK_TO_TOP_TRACE) { [Console]::Error.WriteLine($line) }
+}
 
 # Letters only: digits and marks differ between what was written (a list's
 # "1.", a table's bars) and what the window shows.
@@ -60,31 +82,58 @@ function MessageLetters($message) {
   $letters
 }
 
-function Find-Parts([string]$answerLetters) {
-  $proc = Get-Process -Name 'Claude' -ErrorAction SilentlyContinue |
+# The box that scrolls the conversation in the Claude window, or nothing.
+function Find-Scroller {
+  # (Asked of .NET directly: Get-Process takes a tenth of a second longer.)
+  $proc = [System.Diagnostics.Process]::GetProcessesByName('Claude') |
     Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
   if ($proc -eq $null) { return $null }
 
   $win = $auto::FromHandle($proc.MainWindowHandle)
-  # The box that scrolls the conversation.
-  $scroller = $null
-  foreach ($g in $win.FindAll($tree::Descendants, $isGroup)) {
-    if ($g.Current.ClassName -like 'h-full overflow-y-auto*') {
-      $scroller = $g
-      break
-    }
-  }
-  if ($scroller -eq $null) { return $null }
+  # Each group's class name comes with the one call that finds the groups.
+  $cache = New-Object System.Windows.Automation.CacheRequest
+  $cache.Add($auto::ClassNameProperty)
+  $cache.Push()
+  try { $groups = $win.FindAll($tree::Descendants, $isGroup) }
+  finally { $cache.Pop() }
 
-  # Every group and text of the conversation, in its order, with what the
-  # pass below reads of each fetched in the one call.
+  foreach ($g in $groups) {
+    if ($g.Cached.ClassName -like 'h-full overflow-y-auto*') { return $g }
+  }
+  $null
+}
+
+# Every group and text of the conversation, in its order, with what the pass
+# over them reads of each fetched in the one call; nothing where the box
+# holds none, or is no longer the window's.
+function Read-Conversation($scroller) {
   $cache = New-Object System.Windows.Automation.CacheRequest
   $cache.Add($auto::NameProperty)
   $cache.Add($auto::ClassNameProperty)
   $cache.Add($auto::ControlTypeProperty)
   $cache.Push()
   try { $all = $scroller.FindAll($tree::Descendants, $isEither) }
+  catch { return $null }
   finally { $cache.Pop() }
+
+  if ($all.Count -eq 0) { return $null }
+  , $all
+}
+
+function Find-Parts([string]$answerLetters) {
+  # The box kept from the last jump, while it still holds the conversation:
+  # the window makes another when the person opens another conversation.
+  $all = $null
+  if ($null -ne $script:scroller) {
+    $all = Read-Conversation $script:scroller
+  }
+  if ($null -eq $all) {
+    $script:scroller = Find-Scroller
+    if ($null -eq $script:scroller) { return $null }
+    $all = Read-Conversation $script:scroller
+    if ($null -eq $all) { return $null }
+  }
+  $scroller = $script:scroller
 
   $letters = New-Object 'string[]' $all.Count
   for ($i = 0; $i -lt $all.Count; $i++) {
@@ -134,102 +183,181 @@ function Find-Parts([string]$answerLetters) {
       } else {
         $asked = $null
       }
-      if ($env:BACK_TO_TOP_TRACE) {
-        [Console]::Error.WriteLine("match at $i of $($all.Count): read=$($read.Length) after question $($questions.Count)")
-      }
+      Trace "match at $i of $($all.Count): read=$($read.Length) after question $($questions.Count)"
     }
   }
-  if ($env:BACK_TO_TOP_TRACE) {
-    [Console]::Error.WriteLine("questions=$($questions.Count) items=$($all.Count)")
-  }
+  Trace "questions=$($questions.Count) items=$($all.Count)"
 
   # Nothing to go to: no question, and no answer found to stand in for one.
   if ($questions.Count -eq 0 -and $start -eq $null) { return $null }
   @{ Scroller = $scroller; Questions = $questions; Asked = $asked; Start = $start }
 }
 
-# The window lays its structure out for the accessibility API only once
-# something has asked for it, so the first look can come back empty.
-$answerLetters = Clean $Answer
-$parts = $null
-foreach ($try in 1..5) {
-  $parts = Find-Parts $answerLetters
-  if ($parts -ne $null) { break }
-  Start-Sleep -Milliseconds 400
-}
-if ($parts -eq $null) {
-  'no question, and no such answer, found in the Claude window'; exit 1
-}
-
-$scroller = $parts.Scroller
-$questions = $parts.Questions
-# The question the answer replies to; else, the answer found with none before
-# it, that answer's own start; else a question by its opening, or the last.
-$target = $parts.Asked
-$kind = 'question before the answer'
-
-if ($target -eq $null -and $parts.Start -ne $null) {
-  $target = $parts.Start
-  $kind = 'start of the answer'
+# Waits for the view to come to rest after it was moved: until the place has
+# left where it was and two looks in a row find it at one height, or $Settle
+# milliseconds have gone by. Mostly a third of that.
+function Wait-Settled($target, [double]$before) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $last = $before
+  while ($clock.ElapsedMilliseconds -lt $Settle) {
+    Start-Sleep -Milliseconds 25
+    $top = [double]$target.Current.BoundingRectangle.Top
+    if ($top -ne $before -and $top -eq $last) { return }
+    $last = $top
+  }
 }
 
-if ($target -eq $null) {
-  $target = $questions[$questions.Count - 1].Element
-  $kind = 'last question'
-  $wanted = Clean $Head
-  if ($wanted -ne '') {
-    for ($i = $questions.Count - 1; $i -ge 0; $i--) {
-      if (Alike $questions[$i].Letters $wanted) {
-        $target = $questions[$i].Element
-        $kind = 'question by its opening'
-        break
+# One jump. Gives back "ok" once the view moved, else the reason it did not.
+function Invoke-Jump([string]$answer, [string]$head, [int]$tries) {
+  # The window lays its structure out for the accessibility API only once
+  # something has asked for it, so the first look can come back empty.
+  $answerLetters = Clean $answer
+  $parts = $null
+  foreach ($try in 1..$tries) {
+    $parts = Find-Parts $answerLetters
+    if ($parts -ne $null) { break }
+    if ($try -lt $tries) { Start-Sleep -Milliseconds 400 }
+  }
+  if ($parts -eq $null) {
+    return 'no question, and no such answer, found in the Claude window'
+  }
+
+  $scroller = $parts.Scroller
+  $questions = $parts.Questions
+  # The question the answer replies to; else, the answer found with none
+  # before it, that answer's own start; else a question by its opening, or
+  # the last.
+  $target = $parts.Asked
+  $kind = 'question before the answer'
+
+  if ($target -eq $null -and $parts.Start -ne $null) {
+    $target = $parts.Start
+    $kind = 'start of the answer'
+  }
+
+  if ($target -eq $null) {
+    $target = $questions[$questions.Count - 1].Element
+    $kind = 'last question'
+    $wanted = Clean $head
+    if ($wanted -ne '') {
+      for ($i = $questions.Count - 1; $i -ge 0; $i--) {
+        if (Alike $questions[$i].Letters $wanted) {
+          $target = $questions[$i].Element
+          $kind = 'question by its opening'
+          break
+        }
       }
     }
   }
-}
 
-if ($DryRun) { "would go to: $kind"; exit 0 }
+  if ($DryRun) { return "would go to: $kind" }
 
-$sp = $null
-if (-not $scroller.TryGetCurrentPattern(
-    [System.Windows.Automation.ScrollPattern]::Pattern, [ref]$sp)) {
-  'the conversation does not scroll'; exit 1
-}
-
-# The window takes a scroll position as a percent of the conversation's
-# scrollable height, fractions and all, so the place is put exactly $Margin
-# below the view's top. (An earlier version rounded the percent down to a
-# whole one, which in a long conversation is hundreds of pixels: the place
-# landed that far below the top, with as much of what precedes it in view.)
-# The numbers are kept as doubles throughout: [Math]::Max and Min handed a
-# whole number beside a fraction round the fraction away.
-#
-# Several passes, as the heights are estimates and earlier messages can load
-# in while the view moves.
-foreach ($pass in 1..6) {
-  $box = $scroller.Current.BoundingRectangle
-  $rect = $target.Current.BoundingRectangle
-  if ($box.IsEmpty -or $rect.IsEmpty) { "the $kind is not laid out"; exit 1 }
-
-  $view = [double]$sp.Current.VerticalViewSize
-  if ($view -le 0 -or $view -ge 100) { break }
-  $max = [double]($box.Height * 100 / $view - $box.Height)
-  if ($max -le 0) { break }
-  $off = [double]($rect.Top - $box.Top - $Margin)
-  $now = [double]$sp.Current.VerticalScrollPercent
-  if ($env:BACK_TO_TOP_TRACE) {
-    "pass $pass off=$([int]$off) range=$([int]$max) percent=$now"
+  $sp = $null
+  if (-not $scroller.TryGetCurrentPattern(
+      [System.Windows.Automation.ScrollPattern]::Pattern, [ref]$sp)) {
+    return 'the conversation does not scroll'
   }
-  # In place, to within a couple of pixels.
-  if ([Math]::Abs($off) -le 2) { break }
 
-  $percent = $now + $off * 100 / $max
-  $percent = [Math]::Max([double]0, [Math]::Min([double]100, $percent))
-  # At an end of the conversation: the view can go no nearer.
-  if ([Math]::Abs($percent - $now) * $max / 100 -lt 1) { break }
-  $sp.SetScrollPercent(-1, $percent)
-  Start-Sleep -Milliseconds $Settle
+  # The window takes a scroll position as a percent of the conversation's
+  # scrollable height, fractions and all, so the place is put exactly $Margin
+  # below the view's top. (An earlier version rounded the percent down to a
+  # whole one, which in a long conversation is hundreds of pixels: the place
+  # landed that far below the top, with as much of what precedes it in view.)
+  # The numbers are kept as doubles throughout: [Math]::Max and Min handed a
+  # whole number beside a fraction round the fraction away.
+  #
+  # Several passes, as the heights are estimates and earlier messages can load
+  # in while the view moves.
+  foreach ($pass in 1..6) {
+    $box = $scroller.Current.BoundingRectangle
+    $rect = $target.Current.BoundingRectangle
+    if ($box.IsEmpty -or $rect.IsEmpty) { return "the $kind is not laid out" }
+
+    $view = [double]$sp.Current.VerticalViewSize
+    if ($view -le 0 -or $view -ge 100) { break }
+    $max = [double]($box.Height * 100 / $view - $box.Height)
+    if ($max -le 0) { break }
+    $off = [double]($rect.Top - $box.Top - $Margin)
+    $now = [double]$sp.Current.VerticalScrollPercent
+    Trace "pass $pass off=$([int]$off) range=$([int]$max) percent=$now"
+    # In place, to within a couple of pixels.
+    if ([Math]::Abs($off) -le 2) { break }
+
+    $percent = $now + $off * 100 / $max
+    $percent = [Math]::Max([double]0, [Math]::Min([double]100, $percent))
+    # At an end of the conversation: the view can go no nearer.
+    if ([Math]::Abs($percent - $now) * $max / 100 -lt 1) { break }
+    $sp.SetScrollPercent(-1, $percent)
+    Wait-Settled $target ([double]$rect.Top)
+  }
+
+  'ok'
 }
 
-'ok'
+if (-not $Serve) {
+  $result = Invoke-Jump $Answer $Head 5
+  $result
+  if ($result -eq 'ok' -or $result -like 'would go to:*') { exit 0 }
+  exit 1
+}
+
+# From here on, the script that stays.
+
+function Say([string]$line) {
+  [Console]::Out.WriteLine($line)
+  [Console]::Out.Flush()
+}
+
+# The folder's path may hold letters outside the console's own code page.
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+[Console]::OutputEncoding = $utf8
+
+$temp = [IO.Path]::GetTempPath()
+# Folders left by scripts that were stopped before they could tidy up.
+foreach ($old in [IO.Directory]::GetDirectories($temp, 'back-to-top-*')) {
+  if (([DateTime]::UtcNow - [IO.Directory]::GetLastWriteTimeUtc($old)).TotalHours -gt 24) {
+    try { [IO.Directory]::Delete($old, $true) } catch {}
+  }
+}
+$folder = Join-Path $temp "back-to-top-$PID"
+[void][IO.Directory]::CreateDirectory($folder)
+
+try {
+  # One look now, before any jump is asked for: it has the window lay its
+  # structure out, and finds the box that scrolls.
+  try { [void](Find-Parts '') } catch {}
+  Say "ready $folder"
+
+  $asked = [Diagnostics.Stopwatch]::StartNew()
+  while ($asked.Elapsed.TotalSeconds -lt $Idle) {
+    foreach ($file in [IO.Directory]::GetFiles($folder, 'ask-*.txt')) {
+      # A file still being written is read on a later round.
+      try { $lines = [IO.File]::ReadAllText($file, $utf8) -split "`n" }
+      catch { continue }
+      if ($lines.Count -lt 3 -or $lines[2].Trim() -ne 'end') {
+        # One that never ends is no request.
+        if (([DateTime]::UtcNow - [IO.File]::GetLastWriteTimeUtc($file)).TotalSeconds -gt 5) {
+          try { [IO.File]::Delete($file) } catch {}
+        }
+        continue
+      }
+      try { [IO.File]::Delete($file) } catch {}
+
+      $id = [IO.Path]::GetFileNameWithoutExtension($file).Substring(4)
+      $clock = [Diagnostics.Stopwatch]::StartNew()
+      try { $result = Invoke-Jump $lines[0].Trim() $lines[1].Trim() 3 }
+      catch {
+        # The window changed under the jump: the box is looked for afresh.
+        $script:scroller = $null
+        $result = "the jump failed: $($_.Exception.Message)"
+      }
+      Trace "jump $id took $($clock.ElapsedMilliseconds) ms"
+      Say "done $id $result"
+      $asked.Restart()
+    }
+    Start-Sleep -Milliseconds 20
+  }
+} finally {
+  try { [IO.Directory]::Delete($folder, $true) } catch {}
+}
 exit 0
