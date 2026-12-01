@@ -22,9 +22,14 @@ scrolls the conversation back to the question that answer replied to.
 - **A button under long answers.** It appears under answers of roughly 24 rows
   or more, so it is in view when you reach the end of an answer and out of the
   way near its start.
+- **Two shortcuts, `Alt+1` and `Alt+2`.** `Alt+1` jumps to the nearest
+  question above what is in view, `Alt+2` to the first one below; press either
+  again to go one question further. There is no button to find, and they work
+  under short answers too.
 - **`/top`** jumps to your most recent question from anywhere.
 - **`/top-style`** opens a style panel beside the conversation, with a live
   sample.
+- **`/top-key`** shows the two shortcuts or changes them.
 
 ## Install
 
@@ -89,6 +94,53 @@ You can also set a look directly, for example `/top-style dots`.
 The interface is available in English and Chinese. It follows your system
 language, and you can switch it in the style panel.
 
+## The shortcuts
+
+There are two, one going up and one going down. Both work while the Claude
+window is in front:
+
+| Keys, unless you change them | Way | What it does |
+| --- | --- | --- |
+| `Alt+1` | `up` | Scrolls to the nearest question above what is in view |
+| `Alt+2` | `down` | Scrolls to the first question below where you are |
+
+Pressed again and again, each walks the conversation one question at a time.
+The last few questions of a conversation cannot be brought to the top, so
+there `Alt+2` leaves the view at the conversation's end.
+
+Only messages you sent count as questions. Commands, the lines that start
+with `/`, and what they print do not, and are passed over. Where a very long
+answer lies between two questions, the view gets there in a few steps before
+it settles on the question, which takes a little longer than between two
+neighbours. While Claude is still replying the app holds the view at the
+conversation's end, so a jump up is pulled back down; it works as usual once
+the reply is done.
+
+The plugin holds these keys only while the Claude window is in front. In any
+other program they do what they always did. The other way round, while the
+Claude window is in front the keys are the plugin's, and anything the app
+itself does with them does not reach it.
+
+To use other keys, type `/top-key` in a session with the way first and then
+the keys you want:
+
+```
+/top-key up ctrl+alt+home
+/top-key down ctrl+alt+end
+```
+
+The new keys work at once, with no new session, and are remembered for later
+sessions. Write one key and at least one of `ctrl`, `alt`, `shift` and `win`,
+joined by `+`. The key can be a letter, a digit, `f1` to `f12`, `home`, `end`,
+`pageup`, `pagedown`, `up`, `down`, `left`, `right`, `space`, `insert` or
+`delete`. The two ways need different keys. `/top-key up off` turns the
+shortcut going up off, and `/top-key down off` the one going down.
+
+`/top-key` by itself says which keys each way has and how they stand. If
+another program holds the keys you pick, it tells you so on the spot: pressing
+them then does nothing, so pick other keys or close the program that holds
+them.
+
 ## How it works
 
 The button has a small PowerShell script use the Windows accessibility API (UI
@@ -96,13 +148,19 @@ Automation) to find your question in the Claude window and set the
 conversation's scroll position. It reads the window's structure and scrolls;
 it types nothing and clicks nothing, and it sends nothing anywhere.
 
-To be quick, the script stays running. The first time a button appears in a
-session the plugin starts it in the background, and from then on a press lands
-in about 0.3 seconds; starting it afresh for every press takes about 1.5. It
-leaves by itself after 15 minutes without a jump and is started again when
-next needed; it also ends when the session ends or the plugin is reloaded.
-While it is not ready, the button falls back to starting the script once,
-which works the same and is only slower.
+To be quick, the script stays running. When the desktop app draws the first
+answer of a session the plugin starts it in the background, and from then on a
+press lands in about 0.3 seconds; starting it afresh for every press takes
+about 1.5. With a shortcut on, as both are unless you turn them off, the script
+has to be there whenever the keys are pressed, so it stays until the session
+ends or the plugin is reloaded. With both shortcuts off it is started when a
+button first appears, leaves by itself after 15 minutes without a jump, and is
+started again when next needed. While it is not ready, the button falls back
+to starting the script once, which works the same and is only slower.
+
+The shortcuts are that same script waiting. It registers the two sets of keys
+with Windows, and Windows tells it when those keys are pressed and nothing
+else, so it never sees any other key you type.
 
 The script knows which button was pressed by a number the button carries,
 written in characters that take no room and draw nothing. From that button it

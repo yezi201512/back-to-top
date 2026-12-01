@@ -1,6 +1,6 @@
 {
   "name": "back-to-top",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Adds a \"Back to top\" button under each long answer that jumps the conversation back to your question, a /top command, and /top-style to choose how the button looks. 在长回答下方加一个「回到开头」按钮，一键跳回你的提问处。Windows desktop app only.",
   "author": { "name": "yezi201512" },
   "license": "MIT",
@@ -21,6 +21,18 @@
       "description": "The language the plugin speaks, until one is picked in /top-style (which then wins). auto follows the system language: Chinese on a Chinese system, English elsewhere. 插件界面语言，在 /top-style 里选过之后以所选为准；auto 表示跟随系统语言。",
       "default": "auto",
       "options": ["auto", "zh", "en"]
+    },
+    "hotkey": {
+      "type": "string",
+      "title": "Shortcut, upward / 向上的快捷键",
+      "description": "Keys that jump to the nearest question above what is in view, while the Claude window is in front; press again to go one question further up. These are the keys to start with, until others are taken with /top-key (which then wins). One key with at least one of ctrl, alt, shift, win, joined by +, such as alt+1 or ctrl+alt+home; off for none. 在 Claude 窗口位于前台时，按下这组键跳到当前视野上方最近的一条提问，再按一次再往上一条。这里填的是起始的键，用 /top-key 改过之后以所改为准。写法是一个键加上 ctrl、alt、shift、win 中的至少一个，用 + 连接，例如 alt+1 或 ctrl+alt+home；填 off 表示不用快捷键。",
+      "default": "alt+1"
+    },
+    "hotkeyDown": {
+      "type": "string",
+      "title": "Shortcut, downward / 向下的快捷键",
+      "description": "Keys that jump the other way, to the first question below where a jump puts one; press again to go one question further down. Written as the shortcut above, and they must be other keys than it. These are the keys to start with, until others are taken with /top-key (which then wins); off for none. 往相反方向跳的一组键：跳到当前位置下方的第一条提问，再按一次再往下一条。写法和上面的快捷键相同，但不能和它是同一组键。这里填的是起始的键，用 /top-key 改过之后以所改为准；填 off 表示不用。",
+      "default": "alt+2"
     }
   }
 }

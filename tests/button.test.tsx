@@ -442,9 +442,12 @@ test('a summary of text between tool calls gets none', ZH, async $ => {
   await ui.unmount()
 })
 
-// How the last jump went, as `/top why` says it.
-const why = async ($: Engine) =>
+// What `/top why` says: how the last jump went on its first line, and under
+// it, where keys are named, what the helper last said of them.
+const whyAll = async ($: Engine) =>
   (await $.command.run({ ...TYPED, command: 'top', args: 'why' })).text ?? ''
+// How the last jump went, alone.
+const why = async ($: Engine) => (await whyAll($)).split('\n')[0] ?? ''
 
 // A moment, for a helper just wanted to say it is ready.
 declare const setTimeout: (run: () => void, after: number) => unknown
@@ -574,5 +577,411 @@ test('with no helper the fresh script runs, and how the jump went is kept', ZH, 
   expect(ran.length).toBe(1)
   expect(ran[0]).not.toContain('-Serve')
   expect(String(kept['last-jump'])).toMatch(/^button #1: no helper; script \d+ms: ok$/)
+  await ui.unmount()
+})
+
+// The hooks that stand for a script that stays and holds keys, a set for
+// each way: each start is recorded with what it was told, and, started, it
+// says it is ready and what became of each set it was started with; each
+// change of a way's keys written to its folder is recorded and answered with
+// what `says` gives for it; and `press` has it say a jump the keys asked for.
+// Hands back the starts, the changes and `press`.
+const keyed = (
+  on: On,
+  says: (way: string, keys: string) => string = (way, keys) =>
+    keys === '' ? `hotkey ${way} none` : `hotkey ${way} on ${keys}`,
+) => {
+  const started: string[][] = []
+  const told: string[] = []
+  const said: string[] = []
+  let wake: (() => void) | undefined
+  const say = (line: string) => {
+    said.push(line)
+    wake?.()
+  }
+
+  on('process.spawn', async function* (_, e) {
+    started.push([...e.argv])
+    said.push('ready C:/Temp/back-to-top-1')
+
+    for (const [flag, way] of [['-Hotkey', 'up'], ['-HotkeyDown', 'down']] as const) {
+      const at = e.argv.indexOf(flag)
+
+      if (at >= 0) {
+        said.push(says(way, e.argv[at + 1] ?? ''))
+      }
+    }
+
+    for (;;) {
+      const line = said.shift()
+
+      if (line === undefined) {
+        await new Promise<void>(resolve => {
+          wake = resolve
+        })
+      } else {
+        yield { stream: 'stdout' as const, text: `${line}\r\n` }
+      }
+    }
+  })
+  // The wait for the helper's word on the keys: never over here, where it
+  // always gives one.
+  on('clock.sleep', () => new Promise<never>(() => {}))
+  on('fs.write', (_, e) => {
+    const way = /keys-(up|down)\.txt$/.exec(e.path)?.[1]
+
+    if (way !== undefined) {
+      const keys = e.text.split('\n')[0] ?? ''
+
+      told.push(`${way} ${keys}`)
+      say(says(way, keys))
+    }
+
+    return { value: undefined }
+  })
+
+  return { started, told, press: (way: string, how = 'ok') => say(`hot ${way} ${how}`) }
+}
+
+// `/top-key` as the person types it, with what follows it.
+const key = async ($: Engine, args: string) =>
+  (await $.command.run({ ...TYPED, command: 'top-key', args })).text ?? ''
+
+// A short answer drawn by the desktop app, which is when a helper with keys
+// to hold is started; and a moment for it to say it is ready.
+const drawn = async ($: Engine, requestId: string) => {
+  const ui = await $.ui.mount({
+    ...ANSWER,
+    requestId,
+    props: { text: '好的。', isFirstOfReply: true },
+  })
+
+  await moment()
+
+  return ui
+}
+
+// What `/top-key` says last, in Chinese and in English: how it is used.
+const HELP_ZH =
+  '向上是跳到上一条提问，向下是跳到下一条。更换：/top-key up ctrl+alt+home 或 /top-key down ctrl+alt+end；关闭：/top-key up off。'
+const HELP_EN =
+  'Up goes to the question above, down to the one below. Other keys: /top-key up ctrl+alt+home or /top-key down ctrl+alt+end. None: /top-key up off.'
+
+test('with keys named the helper is told both sets as soon as any answer is drawn, and a jump either asks for is remembered', ZH, async ($, on) => {
+  store(on)
+
+  const { started, press } = keyed(on)
+
+  await start($, on)
+
+  // A short answer: no button, yet the keys may be pressed.
+  const ui = await drawn($, 'msg-keys')
+
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
+  expect(started.length).toBe(1)
+  // The keys are the ones the manifest names where the options are left alone.
+  expect(started[0]?.slice(-5)).toEqual([
+    '-Serve',
+    '-Hotkey',
+    'alt+1',
+    '-HotkeyDown',
+    'alt+2',
+  ])
+  expect(await whyAll($)).toBe(
+    'no jump yet\nhotkey up alt+1: on alt+1\nhotkey down alt+2: on alt+2',
+  )
+
+  press('up')
+  await moment()
+  expect(await why($)).toBe('hotkey up: ok')
+
+  press('down', 'no question below the view')
+  await moment()
+  expect(await why($)).toBe('hotkey down: no question below the view')
+  await ui.unmount()
+})
+
+test('keys the options write loosely are told the script tidied, and what it says of each set is passed on', { options: { language: 'zh', hotkey: ' Ctrl + Shift + K ', hotkeyDown: 'CTRL+SHIFT+J' } }, async ($, on) => {
+  store(on)
+
+  const { started } = keyed(on, (way, keys) =>
+    way === 'up' ? `hotkey up busy ${keys}` : `hotkey down on ${keys}`,
+  )
+
+  await start($, on)
+
+  const ui = await drawn($, 'msg-loose')
+
+  expect(started[0]?.slice(-4)).toEqual([
+    '-Hotkey',
+    'ctrl+shift+k',
+    '-HotkeyDown',
+    'ctrl+shift+j',
+  ])
+  expect(await whyAll($)).toBe(
+    'no jump yet\nhotkey up ctrl+shift+k: busy ctrl+shift+k\nhotkey down ctrl+shift+j: on ctrl+shift+j',
+  )
+  await ui.unmount()
+})
+
+for (const hotkey of ['off', '', 'ctrl+alt+home; calc'] as const) {
+  test(`with both keys options "${hotkey}" no keys are told, and a short answer starts no helper`, { options: { language: 'zh', hotkey, hotkeyDown: hotkey } }, async ($, on) => {
+    store(on)
+
+    const { started } = keyed(on)
+
+    await start($, on)
+
+    const short = await drawn($, 'msg-off-short')
+
+    expect(started.length).toBe(0)
+    await short.unmount()
+
+    // A long one starts it as before, with no keys.
+    const long = await $.ui.mount({
+      ...ANSWER,
+      requestId: 'msg-off-long',
+      props: { text: BODY, isFirstOfReply: true },
+    })
+
+    await moment()
+    expect(started.length).toBe(1)
+    expect(started[0]).not.toContain('-Hotkey')
+    expect(started[0]).not.toContain('-HotkeyDown')
+    expect(await whyAll($)).toBe('no jump yet')
+    await long.unmount()
+  })
+}
+
+test('with one keys option off the helper is told the other set alone', { options: { language: 'zh', hotkey: 'off' } }, async ($, on) => {
+  store(on)
+
+  const { started } = keyed(on)
+
+  await start($, on)
+
+  const ui = await drawn($, 'msg-one-set')
+
+  expect(started[0]?.slice(-3)).toEqual(['-Serve', '-HotkeyDown', 'alt+2'])
+  expect(await whyAll($)).toBe('no jump yet\nhotkey down alt+2: on alt+2')
+  await ui.unmount()
+})
+
+test('/top-key with nothing after it says the keys of each way and how they stand', ZH, async ($, on) => {
+  store(on)
+  keyed(on)
+  await start($, on)
+
+  const ui = await drawn($, 'msg-key-say')
+  const all = `向上：alt+1（已就绪）\n向下：alt+2（已就绪）\n${HELP_ZH}`
+
+  expect(await key($, '')).toBe(all)
+  // A way with nothing after it says the same.
+  expect(await key($, 'down')).toBe(all)
+  await ui.unmount()
+})
+
+test('/top-key with a way and keys tells the helper at once, with no new start, and keeps them', ZH, async ($, on) => {
+  const kept = store(on)
+  const { started, told } = keyed(on)
+
+  await start($, on)
+
+  const ui = await drawn($, 'msg-key-set')
+
+  expect(await key($, 'up  Ctrl + Alt + Home ')).toBe('向上的快捷键已改为 ctrl+alt+home。')
+  expect(await key($, 'down ctrl+alt+end')).toBe('向下的快捷键已改为 ctrl+alt+end。')
+  // The way may be said in Chinese.
+  expect(await key($, '下 alt+3')).toBe('向下的快捷键已改为 alt+3。')
+  expect(told).toEqual(['up ctrl+alt+home', 'down ctrl+alt+end', 'down alt+3'])
+  expect(started.length).toBe(1)
+  expect(kept.hotkey).toBe('ctrl+alt+home')
+  expect(kept['hotkey-down']).toBe('alt+3')
+  expect(await whyAll($)).toBe(
+    'no jump yet\nhotkey up ctrl+alt+home: on ctrl+alt+home\nhotkey down alt+3: on alt+3',
+  )
+  await ui.unmount()
+})
+
+test('/top-key says so when another program holds the keys it took', ZH, async ($, on) => {
+  const kept = store(on)
+
+  keyed(on, (way, keys) =>
+    keys === 'alt+9' ? `hotkey ${way} busy alt+9` : `hotkey ${way} on ${keys}`,
+  )
+  await start($, on)
+
+  const ui = await drawn($, 'msg-key-busy')
+
+  expect(await key($, 'down alt+9')).toContain(
+    '向下的快捷键已改为 alt+9，但这组键正被别的程序占着',
+  )
+  expect(kept['hotkey-down']).toBe('alt+9')
+  expect(await key($, '')).toContain('向下：alt+9（这组键正被别的程序占着）')
+  await ui.unmount()
+})
+
+test('/top-key with a way and off tells the helper to hold none for it, and keeps that', ZH, async ($, on) => {
+  const kept = store(on)
+  const { told } = keyed(on)
+
+  await start($, on)
+
+  const ui = await drawn($, 'msg-key-off')
+
+  expect(await key($, 'down off')).toBe('向下的快捷键已关闭。')
+  expect(told).toEqual(['down '])
+  expect(kept['hotkey-down']).toBe('off')
+  expect(kept.hotkey).toBeUndefined()
+  expect(await key($, '')).toBe(
+    `向上：alt+1（已就绪）\n向下：没有设快捷键\n${HELP_ZH}`,
+  )
+  expect(await whyAll($)).toBe('no jump yet\nhotkey up alt+1: on alt+1')
+  await ui.unmount()
+})
+
+for (const typed of ['home', 'ctrl+alt', 'ctrl+foo', 'ctrl+a+b', 'alt+1; calc'] as const) {
+  test(`/top-key refuses "${typed}" for a way, and the keys stay as they were`, ZH, async ($, on) => {
+    const kept = store(on)
+    const { told } = keyed(on)
+
+    await start($, on)
+
+    const ui = await drawn($, 'msg-key-bad')
+
+    expect(await key($, `up ${typed}`)).toContain(`「${typed}」不是能用的快捷键`)
+    expect(told).toEqual([])
+    expect(kept.hotkey).toBeUndefined()
+    expect(await key($, '')).toContain('向上：alt+1（已就绪）')
+    await ui.unmount()
+  })
+}
+
+for (const typed of ['alt+3', 'off', 'constructor alt+3'] as const) {
+  test(`/top-key refuses "${typed}" with no way before it, rather than guess the set`, ZH, async ($, on) => {
+    const kept = store(on)
+    const { told } = keyed(on)
+
+    await start($, on)
+
+    const ui = await drawn($, 'msg-key-which')
+
+    expect(await key($, typed)).toContain('要说明改的是哪一组键')
+    expect(told).toEqual([])
+    expect(kept.hotkey).toBeUndefined()
+    expect(kept['hotkey-down']).toBeUndefined()
+    await ui.unmount()
+  })
+}
+
+test('/top-key refuses for one way the keys the other way has', ZH, async ($, on) => {
+  const kept = store(on)
+  const { told } = keyed(on)
+
+  await start($, on)
+
+  const ui = await drawn($, 'msg-key-same')
+
+  expect(await key($, 'down alt+1')).toBe(
+    'alt+1 已经是另一个方向的快捷键了，两个方向要用不同的键。',
+  )
+  expect(await key($, 'up ALT + 2')).toContain('alt+2 已经是另一个方向的快捷键了')
+  expect(told).toEqual([])
+  expect(kept['hotkey-down']).toBeUndefined()
+  await ui.unmount()
+})
+
+test('keys kept by /top-key win over the options, and are what a later session starts with', ZH, async ($, on) => {
+  store(on, { hotkey: 'ctrl+shift+k', 'hotkey-down': 'ctrl+shift+j' })
+
+  const { started } = keyed(on)
+
+  await start($, on)
+
+  const ui = await drawn($, 'msg-key-kept')
+
+  expect(started[0]?.slice(-4)).toEqual([
+    '-Hotkey',
+    'ctrl+shift+k',
+    '-HotkeyDown',
+    'ctrl+shift+j',
+  ])
+  await ui.unmount()
+})
+
+test('"off" kept by /top-key for both ways wins over the options too: a short answer starts no helper', ZH, async ($, on) => {
+  store(on, { hotkey: 'off', 'hotkey-down': 'off' })
+
+  const { started } = keyed(on)
+
+  await start($, on)
+
+  const ui = await drawn($, 'msg-key-kept-off')
+
+  expect(started.length).toBe(0)
+  await ui.unmount()
+})
+
+test('with no helper running, /top-key keeps the keys and answers without waiting', ZH, async ($, on) => {
+  const kept = store(on)
+
+  expect(await key($, 'down alt+3')).toBe('向下的快捷键已改为 alt+3。')
+  expect(kept['hotkey-down']).toBe('alt+3')
+  expect(await key($, '')).toBe(
+    `向上：alt+1（后台脚本启动后生效）\n向下：alt+3（后台脚本启动后生效）\n${HELP_ZH}`,
+  )
+})
+
+test('in English /top-key speaks English', EN, async ($, on) => {
+  store(on)
+  keyed(on)
+  await start($, on)
+
+  const ui = await drawn($, 'msg-key-en')
+
+  expect(await key($, '')).toBe(`Up: alt+1 (ready)\nDown: alt+2 (ready)\n${HELP_EN}`)
+  expect(await key($, 'down alt+3')).toBe('Down shortcut set to alt+3.')
+  expect(await key($, 'up off')).toBe('Up shortcut turned off.')
+  expect(await key($, '')).toBe(`Up: no shortcut\nDown: alt+3 (ready)\n${HELP_EN}`)
+  expect(await key($, 'up home')).toContain('"home" is not a shortcut that can be used')
+  expect(await key($, 'alt+4')).toContain('Say which shortcut to change')
+  expect(await key($, 'up alt+3')).toContain(
+    'alt+3 is already the shortcut for the other way',
+  )
+  await ui.unmount()
+})
+
+test('a helper that leaves because its file was written anew is started again at once, with nothing drawn in between', ZH, async ($, on) => {
+  store(on)
+
+  const started: string[][] = []
+
+  // The first one says it is ready, that its file changed, and ends; any
+  // after it says it is ready and stays.
+  on('process.spawn', async function* (_, e) {
+    started.push([...e.argv])
+    yield { stream: 'stdout' as const, text: 'ready C:/Temp/back-to-top-1\r\n' }
+
+    if (started.length === 1) {
+      yield { stream: 'stdout' as const, text: 'changed\r\n' }
+
+      return { value: { code: 0, signal: null } }
+    }
+
+    return await new Promise<never>(() => {})
+  })
+  await start($, on)
+
+  const ui = await drawn($, 'msg-changed')
+
+  await moment()
+  expect(started.length).toBe(2)
+  expect(started[1]?.slice(-5)).toEqual([
+    '-Serve',
+    '-Hotkey',
+    'alt+1',
+    '-HotkeyDown',
+    'alt+2',
+  ])
   await ui.unmount()
 })

@@ -145,6 +145,26 @@ const LANGS = ['zh', 'en'] as const
 type Lang = (typeof LANGS)[number]
 const LANG_KEY = 'lang'
 const LANG_FIELD = 'language'
+// Two sets of keys jump with no button pressed, each named by the way it
+// goes: `up` to the nearest question above the view, `down` to the first one
+// below. For each: the option that names its keys, where the store keeps the
+// keys `/top-key` took for it (`off` for none), which then win over the
+// option, and how the script is told its keys when started.
+const WAYS = ['up', 'down'] as const
+type Way = (typeof WAYS)[number]
+const HOTKEY_FIELDS: Record<Way, string> = { up: 'hotkey', down: 'hotkeyDown' }
+const HOTKEY_KEYS: Record<Way, string> = { up: 'hotkey', down: 'hotkey-down' }
+const HOTKEY_FLAGS: Record<Way, string> = { up: '-Hotkey', down: '-HotkeyDown' }
+// The command that shows or changes the keys, and what it is told for none.
+const KEY_COMMAND = 'top-key'
+const NO_KEYS = 'off'
+// What the command takes for a way, the way's own name among them.
+const WAY_WORDS = new Map<string, Way>([
+  ['up', 'up'],
+  ['上', 'up'],
+  ['down', 'down'],
+  ['下', 'down'],
+])
 const LANG_NAMES: Record<Lang, string> = { zh: '中文', en: 'English' }
 const langOf = (value: unknown): Lang | undefined =>
   LANGS.find(one => one === value)
@@ -191,6 +211,24 @@ type Words = {
   styleFailed: string
   jumpFailed: (why: string) => string
   jumpBroken: string
+  // The keys, as `/top-key` speaks of them.
+  keyCommand: string
+  ways: Record<Way, string>
+  keysLine: (way: string, keys: string, state: string) => string
+  keysLineNone: (way: string) => string
+  keysHelp: string
+  keysReady: string
+  keysBusy: string
+  keysWaiting: string
+  keysUnread: (why: string) => string
+  keysSet: (way: string, keys: string) => string
+  keysSetBusy: (way: string, keys: string) => string
+  keysOff: (way: string) => string
+  keysBad: (typed: string) => string
+  keysWhich: string
+  keysSame: (keys: string) => string
+  keysNotKept: (why: string) => string
+  keysFailed: string
   // A look, and the looks kept by name, as a line of text.
   describe: (look: Look) => string
   presetList: string
@@ -271,6 +309,27 @@ const TEXT: Record<Lang, Words> = {
     styleFailed: '没能切换按钮样式：插件出错了。',
     jumpFailed: why => `没能跳到提问处：${why}`,
     jumpBroken: '没能跳到提问处：插件出错了。',
+    keyCommand: '查看或更改跳到上一条、下一条提问的快捷键',
+    ways: { up: '向上', down: '向下' },
+    keysLine: (way, keys, state) => `${way}：${keys}（${state}）`,
+    keysLineNone: way => `${way}：没有设快捷键`,
+    keysHelp:
+      '向上是跳到上一条提问，向下是跳到下一条。更换：/top-key up ctrl+alt+home 或 /top-key down ctrl+alt+end；关闭：/top-key up off。',
+    keysReady: '已就绪',
+    keysBusy: '这组键正被别的程序占着',
+    keysWaiting: '后台脚本启动后生效',
+    keysUnread: why => `没能用上：${why}`,
+    keysSet: (way, keys) => `${way}的快捷键已改为 ${keys}。`,
+    keysSetBusy: (way, keys) =>
+      `${way}的快捷键已改为 ${keys}，但这组键正被别的程序占着，按了不会有反应。换一组，或者关掉占用它的程序。`,
+    keysOff: way => `${way}的快捷键已关闭。`,
+    keysBad: typed =>
+      `「${typed}」不是能用的快捷键。写法是一个键加上 ctrl、alt、shift、win 中的至少一个，用 + 连接，例如 alt+1。`,
+    keysWhich:
+      '要说明改的是哪一组键：/top-key up alt+1 改向上的，/top-key down alt+2 改向下的。',
+    keysSame: keys => `${keys} 已经是另一个方向的快捷键了，两个方向要用不同的键。`,
+    keysNotKept: why => `快捷键已更改，但没能保存：${why}`,
+    keysFailed: '没能更改快捷键：插件出错了。',
     describe: look =>
       `${zhNames.forms[look.form]} · 两侧${zhNames.sides[look.sides]} · ` +
       `${zhNames.aligns[look.align]} · 加载时${zhNames.waits[look.wait]}`,
@@ -307,6 +366,28 @@ const TEXT: Record<Lang, Words> = {
     styleFailed: 'The button style could not be changed: the plugin failed.',
     jumpFailed: why => `Could not jump to the question: ${why}`,
     jumpBroken: 'Could not jump to the question: the plugin failed.',
+    keyCommand: 'Show or change the shortcuts that jump to the question above or below',
+    ways: { up: 'Up', down: 'Down' },
+    keysLine: (way, keys, state) => `${way}: ${keys} (${state})`,
+    keysLineNone: way => `${way}: no shortcut`,
+    keysHelp:
+      'Up goes to the question above, down to the one below. Other keys: /top-key up ctrl+alt+home or /top-key down ctrl+alt+end. None: /top-key up off.',
+    keysReady: 'ready',
+    keysBusy: 'another program holds these keys',
+    keysWaiting: 'takes effect once the background script starts',
+    keysUnread: why => `could not be used: ${why}`,
+    keysSet: (way, keys) => `${way} shortcut set to ${keys}.`,
+    keysSetBusy: (way, keys) =>
+      `${way} shortcut set to ${keys}, but another program holds those keys, so pressing them does nothing. Pick other keys, or close the program that holds them.`,
+    keysOff: way => `${way} shortcut turned off.`,
+    keysBad: typed =>
+      `"${typed}" is not a shortcut that can be used. Write one key and at least one of ctrl, alt, shift and win, joined by +, such as alt+1.`,
+    keysWhich:
+      'Say which shortcut to change: /top-key up alt+1 for the one going up, /top-key down alt+2 for the one going down.',
+    keysSame: keys =>
+      `${keys} is already the shortcut for the other way. The two need different keys.`,
+    keysNotKept: why => `The shortcut was changed, but could not be saved: ${why}`,
+    keysFailed: 'The shortcut could not be changed: the plugin failed.',
     describe: look =>
       `${enNames.forms[look.form]} · ` +
       `${enNames.sides[look.sides].toLowerCase()} beside it · ` +
@@ -1054,6 +1135,15 @@ function drawRow($: EngineInterface, e: Where, row: Row) {
 // has paid for its start and for the accessibility API's (about a second,
 // most of what a jump by a fresh script costs) before any jump is asked for.
 type Helper = {
+  // The keys that make it jump with no button pressed, for each way; '' for
+  // none. With keys to hold it does not leave for being idle.
+  hotkeys: Record<Way, string>
+  // What it last said of each way's keys, for `/top why` and `/top-key`; what
+  // is told the next thing it says of them, once; and what is told each jump
+  // keys asked for, with the way it went and how.
+  keys: Partial<Record<Way, string>>
+  onKeys: Partial<Record<Way, (said: string) => void>>
+  onHot?: (way: Way, said: string) => void
   // The folder it reads requests from; none until it is ready, and once it
   // has left (it leaves when nothing was asked of it for a while).
   folder?: string
@@ -1092,12 +1182,89 @@ const want = (helper: Helper) => {
   helper.wake?.()
 }
 
+// The keys the option names, as the script is told them: lower case, no
+// spaces. '' where the option is left empty, says `off` or `none`, or holds
+// anything but key names joined by "+"; whether the names are keys is the
+// script's to say.
+const hotkeyOf = (value: unknown) => {
+  const keys = typeof value === 'string' ? value.toLowerCase().replace(/\s/g, '') : ''
+
+  return keys === 'off' || keys === 'none' || !/^[a-z0-9]+(\+[a-z0-9]+)+$/.test(keys)
+    ? ''
+    : keys
+}
+
+// Whether keys, tidied as above, are keys the script can hold: one key it
+// knows by name and at least one of the keys held with it. `/top-key` goes by
+// this, so that it can refuse at once what the script would refuse later.
+const HELD_WITH = new Set(['ctrl', 'control', 'alt', 'shift', 'win'])
+const KEY_NAME =
+  /^(?:[a-z0-9]|f(?:[1-9]|1[0-2])|home|end|pageup|pagedown|up|down|left|right|space|insert|delete)$/
+const isHotkey = (keys: string) => {
+  const words = keys.split('+')
+  const named = words.filter(word => !HELD_WITH.has(word))
+
+  return (
+    words.length > named.length &&
+    named.length === 1 &&
+    KEY_NAME.test(named[0] ?? '')
+  )
+}
+
+// Tells a helper that is ready the keys to hold for a way from now on, by a
+// file in its folder. Resolves to whether it was told.
+async function tell(
+  $: EngineInterface,
+  helper: Helper,
+  way: Way,
+): Promise<boolean> {
+  if (helper.folder === undefined) {
+    return false
+  }
+
+  try {
+    await $.fs.write(
+      `${helper.folder}\\keys-${way}.txt`,
+      `${helper.hotkeys[way]}\nend\n`,
+    )
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+// How long `/top-key` waits for the helper to say what became of the keys.
+const KEYS_TIMEOUT = 4000
+
+// A line's first word as a way, and what follows it; nothing where the word
+// names no way.
+const waySaid = (line: string): [Way, string] | undefined => {
+  const [word = '', ...said] = line.split(' ')
+  const way = WAYS.find(one => one === word)
+
+  return way === undefined ? undefined : [way, said.join(' ')]
+}
+
 // Runs the helper until it ends, reading what it says: "ready <folder>" once
-// it can be asked, then "done <id> <how it went>" for each jump.
+// it can be asked, then "done <id> <how it went>" for each jump; and, of the
+// keys it was told for a way, "hotkey <way> on <keys>", "hotkey <way> off
+// <why>", "hotkey <way> busy <keys>" (another program holds them) or "hotkey
+// <way> none", then "hot <way> <how it went>" for each jump they asked for.
+// Last, "changed" when it leaves because its file was written anew.
 async function serve($: EngineInterface, helper: Helper): Promise<void> {
   try {
+    // The keys it starts with. Should others be named before it is ready,
+    // it is told those as soon as it is.
+    const startedWith = { ...helper.hotkeys }
     const child = $.process.spawn({
-      argv: [...scriptOf($.plugin.root), '-Serve'],
+      argv: [
+        ...scriptOf($.plugin.root),
+        '-Serve',
+        ...WAYS.flatMap(way =>
+          startedWith[way] === '' ? [] : [HOTKEY_FLAGS[way], startedWith[way]],
+        ),
+      ],
     })
     let rest = ''
 
@@ -1115,10 +1282,37 @@ async function serve($: EngineInterface, helper: Helper): Promise<void> {
 
         if (line.startsWith('ready ')) {
           helper.folder = line.slice('ready '.length)
+
+          for (const way of WAYS) {
+            if (helper.hotkeys[way] !== startedWith[way]) {
+              void tell($, helper, way)
+            }
+          }
         } else if (line.startsWith('done ')) {
           const [, id = '', ...said] = line.split(' ')
 
           helper.waiting.get(id)?.(said.join(' '))
+        } else if (line.startsWith('hotkey ')) {
+          const told = waySaid(line.slice('hotkey '.length))
+
+          if (told !== undefined) {
+            const [way, said] = told
+            const heard = helper.onKeys[way]
+
+            helper.keys[way] = said
+            helper.onKeys[way] = undefined
+            heard?.(said)
+          }
+        } else if (line.startsWith('hot ')) {
+          const told = waySaid(line.slice('hot '.length))
+
+          if (told !== undefined) {
+            helper.onHot?.(...told)
+          }
+        } else if (line === 'changed') {
+          // Its file was written anew and it is leaving: another is wanted
+          // at once, which reads the file as it now is.
+          helper.isWanted = true
         }
       }
     }
@@ -1126,6 +1320,7 @@ async function serve($: EngineInterface, helper: Helper): Promise<void> {
     // It could not start, or ended badly: the fresh script serves meanwhile.
   } finally {
     helper.folder = undefined
+    helper.keys = {}
 
     for (const answer of helper.waiting.values()) {
       answer(`${UNANSWERED}: the helper left`)
@@ -1285,8 +1480,24 @@ export const register: Register = (on, options) => {
   let latestQuestion = ''
   // How the last jump went, for `/top why`.
   let trace = 'no jump yet'
-  // The script that stays, once one is wanted.
-  const helper: Helper = { isWanted: false, count: 0, waiting: new Map() }
+  // The script that stays, once one is wanted. A jump its keys asked for is
+  // remembered as any other is, for `/top why`.
+  const helper: Helper = {
+    hotkeys: {
+      up: hotkeyOf(options[HOTKEY_FIELDS.up]),
+      down: hotkeyOf(options[HOTKEY_FIELDS.down]),
+    },
+    keys: {},
+    onKeys: {},
+    isWanted: false,
+    count: 0,
+    waiting: new Map(),
+    onHot: (way, said) => {
+      trace = `hotkey ${way}: ${said}`
+    },
+  }
+  // Whether there are keys to hold at all.
+  const hasKeys = () => WAYS.some(way => helper.hotkeys[way] !== '')
   // The answers, by id, whose button was pressed and whose jump has not yet
   // ended.
   const jumping = new Set<string>()
@@ -1305,6 +1516,18 @@ export const register: Register = (on, options) => {
     look = keptLook ?? look
     lang = keptLang ?? lang
 
+    // The keys `/top-key` took for a way win over the option's: none, or keys
+    // the script can hold. Anything else kept there leaves the option's.
+    for (const way of WAYS) {
+      const keptKeys = await $.store.get(HOTKEY_KEYS[way])
+
+      if (keptKeys === NO_KEYS) {
+        helper.hotkeys[way] = ''
+      } else if (isHotkey(hotkeyOf(keptKeys))) {
+        helper.hotkeys[way] = hotkeyOf(keptKeys)
+      }
+    }
+
     if (keptLook !== undefined || keptLang !== undefined) {
       $.ui.invalidate('ui.render')
     }
@@ -1317,6 +1540,11 @@ export const register: Register = (on, options) => {
       name: STYLE_COMMAND,
       description: TEXT[lang].styleCommand,
       argumentHint: `[${PRESET_IDS.join('|')}]`,
+    })
+    await $.command.register({
+      name: KEY_COMMAND,
+      description: TEXT[lang].keyCommand,
+      argumentHint: `[${WAYS.join('|')}] [alt+1|${NO_KEYS}]`,
     })
 
     // The helper's keeper, for the session's life: it starts a helper once
@@ -1345,9 +1573,15 @@ export const register: Register = (on, options) => {
   }).catch(($, e, next) => next(e))
 
   on('command.run', { command: COMMAND }, async ($, e) => {
-    // `/top why` says how the last jump went, for when one goes wrong.
+    // `/top why` says how the last jump went, for when one goes wrong; and,
+    // where keys are named, what the helper last said of them.
     if (String(e.args ?? '').trim() === WHY) {
-      return { text: trace, isTextDisplayOnly: true as const }
+      const keys = WAYS.filter(way => helper.hotkeys[way] !== '').map(
+        way =>
+          `\nhotkey ${way} ${helper.hotkeys[way]}: ${helper.keys[way] ?? 'no helper'}`,
+      )
+
+      return { text: trace + keys.join(''), isTextDisplayOnly: true as const }
     }
 
     want(helper)
@@ -1404,10 +1638,118 @@ export const register: Register = (on, options) => {
     isTextDisplayOnly: true as const,
   }))
 
+  // With nothing after it, says each way's keys and how they stand; with a
+  // way and keys after it, takes those for that way, and with `off` in their
+  // place, none. The helper is told at once where one is ready, and what it
+  // says of the keys is the answer; where none is, the keys are the ones the
+  // next helper starts with.
+  on('command.run', { command: KEY_COMMAND }, async ($, e) => {
+    const say = (text: string) => ({ text, isTextDisplayOnly: true as const })
+    const typed = String(e.args ?? '').trim()
+    const words = TEXT[lang]
+    // How keys stand, from what the helper last said of them.
+    const stateOf = (said: string | undefined) =>
+      said === undefined
+        ? words.keysWaiting
+        : said.startsWith('on')
+          ? words.keysReady
+          : said.startsWith('busy')
+            ? words.keysBusy
+            : words.keysUnread(said.replace(/^off\s*/, ''))
+    // A line for each way, then how the command is used.
+    const all = () =>
+      [
+        ...WAYS.map(way =>
+          helper.hotkeys[way] === ''
+            ? words.keysLineNone(words.ways[way])
+            : words.keysLine(
+                words.ways[way],
+                helper.hotkeys[way],
+                stateOf(helper.keys[way]),
+              ),
+        ),
+        words.keysHelp,
+      ].join('\n')
+    const [first = '', ...others] = typed.split(/\s+/)
+    const way = WAY_WORDS.get(first.toLowerCase())
+    const named = others.join(' ')
+
+    if (typed === '' || (way !== undefined && named === '')) {
+      return say(all())
+    }
+
+    // Keys with no way before them: which set is meant is not guessed.
+    if (way === undefined) {
+      return say(words.keysWhich)
+    }
+
+    const isOff = [NO_KEYS, 'none'].includes(named.toLowerCase())
+    const keys = isOff ? '' : hotkeyOf(named)
+
+    if (!isOff && !isHotkey(keys)) {
+      return say(words.keysBad(named))
+    }
+
+    // One set of keys cannot go both ways.
+    if (!isOff && WAYS.some(other => other !== way && helper.hotkeys[other] === keys)) {
+      return say(words.keysSame(keys))
+    }
+
+    helper.hotkeys[way] = keys
+
+    // What the helper says of the new keys, where one is there to say it.
+    const heard = new Promise<string>(resolve => {
+      helper.onKeys[way] = resolve
+    })
+    const said = (await tell($, helper, way))
+      ? await Promise.race([
+          heard,
+          $.clock.sleep(KEYS_TIMEOUT).then(() => undefined),
+        ])
+      : undefined
+
+    helper.onKeys[way] = undefined
+
+    // With keys to hold and no helper, one is wanted now.
+    if (keys !== '' && helper.folder === undefined) {
+      want(helper)
+    }
+
+    const problem = await keep($, HOTKEY_KEYS[way], isOff ? NO_KEYS : keys)
+    const name = words.ways[way]
+
+    if (problem !== undefined) {
+      return say(words.keysNotKept(problem))
+    }
+
+    if (isOff) {
+      return say(words.keysOff(name))
+    }
+
+    if (said?.startsWith('busy')) {
+      return say(words.keysSetBusy(name, keys))
+    }
+
+    if (said?.startsWith('off')) {
+      return say(words.keysLine(name, keys, stateOf(said)))
+    }
+
+    return say(words.keysSet(name, keys))
+  }).catch(() => ({
+    text: TEXT[lang].keysFailed,
+    isTextDisplayOnly: true as const,
+  }))
+
   // The button stands on a row of its own under each long answer: in view
   // when the reader has reached the answer's end, out of view near its start.
   // The answer itself is the engine's to draw, untouched.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    // With keys named, a helper is wanted as soon as the desktop app draws
+    // any answer, long or not: the keys may be pressed where no button is.
+    if (e.surface === 'desktop' && hasKeys()) {
+      want(helper)
+    }
+
     const isLong =
       e.props.isSummary !== true && rowsOf(e.props.text) >= LONG_ROWS
 
