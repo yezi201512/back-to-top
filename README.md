@@ -4,11 +4,12 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-One press at the end of a long answer, and you are back at your question.
+One press at the end of a long answer, and you are back at your question. One
+shortcut, and you step from one of your questions to the next.
 
 A plugin for the **Claude Code desktop app on Windows**.
 
-![You ask a question; the answer grows long and pushes the question out of view; one press on the button under the answer brings the view back to the question](assets/demo.svg)
+![You ask a question; the answer grows long and pushes the question out of view; one press on the button under the answer brings the view back to the question. The conversation goes on, and Alt+1 and Alt+2 then step from one of your questions to the next, up and down](assets/demo.svg)
 
 *The animation is an illustration of what the plugin does, not a recording of
 the app.*
@@ -17,15 +18,21 @@ After a long answer you have usually scrolled far from your own question. This
 plugin puts a small "Back to top" button under every long answer; one press
 scrolls the conversation back to the question that answer replied to.
 
+In a conversation that has grown long, finding what you asked earlier no
+longer means dragging the scroll bar a screen at a time. `Alt+1` goes to the
+question before, `Alt+2` to the one after, and pressed again and again they
+take you through the whole conversation one question at a time. The answers
+between your questions, the commands and what they printed are passed over.
+
 ## What you get
 
 - **A button under long answers.** It appears under answers of roughly 24 rows
   or more, so it is in view when you reach the end of an answer and out of the
   way near its start.
-- **Two shortcuts, `Alt+1` and `Alt+2`.** `Alt+1` jumps to the nearest
-  question above what is in view, `Alt+2` to the first one below; press either
-  again to go one question further. There is no button to find, and they work
-  under short answers too.
+- **Shortcuts that step through your questions.** `Alt+1` jumps to the
+  nearest question above what is in view, `Alt+2` to the first one below;
+  press either again to go one question further. There is no button to find,
+  they work under short answers too, and your hands stay on the keyboard.
 - **`/top`** jumps to your most recent question from anywhere.
 - **`/top-style`** opens a style panel beside the conversation, with a live
   sample.
@@ -72,6 +79,29 @@ Do not type an install command where you type messages to Claude. In the
 desktop app a line that starts with `/plugin` is not a command there; the app
 sends it to Claude as an ordinary message, and Claude answers that it cannot
 run it.
+
+## Update
+
+Where the plugin is already installed, in PowerShell:
+
+```
+claude plugin update back-to-top@back-to-top
+```
+
+Then start a new session in the desktop app, or type `/reload-plugins` in one
+that is open. Running the install command again does not update: it only says
+the plugin is installed.
+
+Without the Claude Code command line but with Node.js, this does the same and
+installs nothing:
+
+```
+npx -y @anthropic-ai/claude-code@latest plugin update back-to-top@back-to-top
+```
+
+From 0.8.0 the two shortcuts are on unless you turn them off. If `Alt+1` and
+`Alt+2` already mean something to you, give the plugin other keys with
+`/top-key` after updating, or none; see The shortcuts below.
 
 ## Choosing a style
 
@@ -143,10 +173,11 @@ them.
 
 ## How it works
 
-The button has a small PowerShell script use the Windows accessibility API (UI
-Automation) to find your question in the Claude window and set the
-conversation's scroll position. It reads the window's structure and scrolls;
-it types nothing and clicks nothing, and it sends nothing anywhere.
+The button and the shortcuts both have a small PowerShell script use the
+Windows accessibility API (UI Automation) to find your question in the Claude
+window and set the conversation's scroll position. It reads the window's
+structure and scrolls; it types nothing and clicks nothing, and it sends
+nothing anywhere.
 
 To be quick, the script stays running. When the desktop app draws the first
 answer of a session the plugin starts it in the background, and from then on a
@@ -179,9 +210,14 @@ took and how it ended.
   by how the app currently builds its window, so an app update can break it.
 - **The plugin API is early access** and may change between Claude Code
   releases.
-- **Very long conversations are slower.** The script reads everything the
-  window has drawn; with over a thousand elements on screen that alone takes
-  about a second.
+- **In very long conversations the button and `/top` are slower.** They read
+  everything the window has drawn; with over a thousand elements on screen
+  that alone takes about a second. The shortcuts read only the level each
+  message sits at, and are not slowed by this.
+- **A shortcut crossing a very long answer for the first time gets there in
+  steps.** The app draws only what is near the view, and a question further
+  off is drawn once the view has come near it, so that one jump can be seen
+  to pause on the way.
 - **Some sizes were tuned by eye on one screen** (150% scaling). On other
   setups an element may sit a pixel or two off.
 - **While a jump is starting, the words can shift by one pixel** at some window

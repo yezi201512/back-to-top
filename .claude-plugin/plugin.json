@@ -1,7 +1,7 @@
 {
   "name": "back-to-top",
   "version": "0.8.0",
-  "description": "Adds a \"Back to top\" button under each long answer that jumps the conversation back to your question, a /top command, and /top-style to choose how the button looks. 在长回答下方加一个「回到开头」按钮，一键跳回你的提问处。Windows desktop app only.",
+  "description": "Adds a \"Back to top\" button under each long answer that jumps the conversation back to your question, shortcuts (Alt+1, Alt+2) that step through your questions one by one, a /top command, /top-style to choose how the button looks and /top-key to change the shortcuts. 在长回答下方加一个「回到开头」按钮，一键跳回你的提问处；还有两组快捷键，在你的各条提问之间来回跳。Windows desktop app only.",
   "author": { "name": "yezi201512" },
   "license": "MIT",
   "homepage": "https://github.com/yezi201512/back-to-top",

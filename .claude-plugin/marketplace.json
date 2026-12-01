@@ -8,7 +8,7 @@
     {
       "name": "back-to-top",
       "source": "./",
-      "description": "A \"Back to top\" button under each long answer that jumps the conversation back to your question. Windows desktop app only."
+      "description": "A \"Back to top\" button under each long answer that jumps the conversation back to your question, and shortcuts that step through your questions one by one. Windows desktop app only."
     }
   ]
 }
